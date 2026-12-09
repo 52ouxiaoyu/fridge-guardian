@@ -18,10 +18,15 @@
   </div>
   <div class="header-stat">
     <span id="headerStat">0 样食物在冰箱</span>
-    <span class="version-badge" id="versionBadge">v1.4</span>
+    <span class="version-badge" id="versionBadge">v1.5</span>
     <button id="asrOpen" class="gear-btn" aria-label="语音设置">设置</button>
   </div>
 </header>
+
+<div class="fridge-bar-wrap">
+  <div class="fridge-bar" id="fridgeBar"></div>
+  <button id="fridgeManage" class="fridge-manage" aria-label="管理冰箱">管理</button>
+</div>
 
 <main>
   <section class="voice-card">
@@ -98,6 +103,70 @@
   </div>
 </div>
 
+<div id="fridgePanel" class="sheet" hidden>
+  <div class="sheet-mask"></div>
+  <div class="sheet-card">
+    <h3>我的冰箱</h3>
+    <p class="sheet-desc">一台手机可以管多个冰箱：家里的主冰箱、冷冻室，或者老家的冰箱都行。点名字可以直接改。</p>
+    <div id="fridgeEditList" class="fridge-edit-list"></div>
+    <div class="fridge-add-row">
+      <input id="newFridgeName" type="text" placeholder="新冰箱名称，例如 冷冻室" autocomplete="off">
+      <button id="addFridgeBtn" class="mini-primary">新建</button>
+    </div>
+    <div class="sheet-actions">
+      <button id="openShareBtn" class="btn-ghost">家人共享</button>
+      <button id="fridgeClose" class="btn-primary">完成</button>
+    </div>
+  </div>
+</div>
+
+<div id="sharePanel" class="sheet" hidden>
+  <div class="sheet-mask"></div>
+  <div class="sheet-card">
+    <h3>家人一起管冰箱</h3>
+
+    <div id="cloudJoined" hidden>
+      <p class="sheet-desc">已加入家庭组。你放进冰箱的东西，家人打开 APP 就能看到。</p>
+      <div class="cloud-code-row">
+        <span>组码</span><b id="cloudCodeText">--------</b>
+      </div>
+      <button id="syncNowBtn" class="btn-primary wide">立即同步</button>
+      <p class="cloud-state" id="syncState">还没同步</p>
+      <button id="leaveGroupBtn" class="btn-ghost wide">退出家庭组</button>
+    </div>
+
+    <div id="cloudJoin">
+      <p class="sheet-desc">和家人用同一个组码，冰箱清单自动同步，不用注册账号。</p>
+      <button id="createGroupBtn" class="btn-primary wide">创建家庭组</button>
+      <div class="or-line"><span>或者</span></div>
+      <label class="field">
+        <span>输入家人给的组码</span>
+        <input id="joinCodeInput" type="text" maxlength="8" autocomplete="off"
+               autocapitalize="characters" placeholder="8 位组码，例如 K7M3PQRS">
+      </label>
+      <button id="joinGroupBtn" class="btn-ghost wide">加入</button>
+    </div>
+
+    <div class="sheet-divider"></div>
+
+    <p class="sheet-desc">没网也能传：生成一段同步码发给家人，对方粘贴合并即可。</p>
+    <button id="genCodeBtn" class="btn-ghost wide">生成同步码</button>
+    <textarea id="syncOut" class="code-area" rows="3" readonly placeholder="生成后显示在这里"></textarea>
+    <button id="copyCodeBtn" class="btn-ghost wide">复制同步码</button>
+
+    <label class="field" style="margin-top:14px">
+      <span>粘贴家人的同步码</span>
+      <textarea id="syncIn" class="code-area" rows="3" placeholder="把家人发来的码粘贴到这里"></textarea>
+    </label>
+    <div class="sheet-actions">
+      <button id="shareClose" class="btn-ghost">关闭</button>
+      <button id="mergeCodeBtn" class="btn-primary">合并到我的冰箱</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/vendor/cloud-sdk.js"></script>
+<script src="js/cloud.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

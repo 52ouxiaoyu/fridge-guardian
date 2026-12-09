@@ -2,23 +2,140 @@
 (function () {
   'use strict';
 
-  var STORE_KEY = 'fridge_guardian_items_v1';
-  var items = load();
+  /* ---------- 数据 ---------- */
+  /* 结构 v2：多冰箱
+   * db = {
+   *   v: 2,
+   *   fridges: [{ id, name, createdAt }],
+   *   items:   [{ id, fridgeId, name, days, addedAt, expireAt, createdText,
+   *               archived, archivedAt, updatedAt }],
+   *   active:  当前正在看的冰箱 id,
+   *   device:  { id, name }        —— 共享时给对方看的称呼
+   *   lastSync: 上次合并同步码的时间
+   * }
+   * 旧版单冰箱数据（fridge_guardian_items_v1）会在启动时自动搬进「主冰箱」，
+   * 旧 key 保留不删，万一迁移出错还能回退。
+   */
+  var DB_KEY = 'fridge_guardian_db_v2';
+  var LEGACY_KEY = 'fridge_guardian_items_v1';
+  var FIRST_FRIDGE = 'main';
+
+  var hadLocalData = true;   // 启动时本地是否已有数据（没有才从原生备份恢复）
+  var db = loadDB();
+  var items = db.items;
 
   var $ = function (id) { return document.getElementById(id); };
 
-  /* ---------- 数据 ---------- */
-  function load() {
-    try {
-      var raw = localStorage.getItem(STORE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) { return []; }
-  }
-  function save() {
-    localStorage.setItem(STORE_KEY, JSON.stringify(items));
-  }
   function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function normItem(raw, fallbackFridge) {
+    var addedAt = raw && raw.addedAt ? raw.addedAt : Date.now();
+    var days = raw && typeof raw.days === 'number' && raw.days > 0 ? raw.days : 7;
+    return {
+      id: (raw && raw.id) || uid(),
+      fridgeId: (raw && raw.fridgeId) || fallbackFridge,
+      name: String((raw && raw.name) || '未命名'),
+      days: days,
+      addedAt: addedAt,
+      expireAt: (raw && raw.expireAt) || (addedAt + days * 86400000),
+      createdText: (raw && raw.createdText) || '',
+      archived: !!(raw && raw.archived),
+      archivedAt: (raw && raw.archivedAt) || null,
+      updatedAt: (raw && raw.updatedAt) || addedAt
+    };
+  }
+
+  function makeDB() {
+    return {
+      v: 2,
+      fridges: [{ id: FIRST_FRIDGE, name: '主冰箱', createdAt: Date.now() }],
+      items: [],
+      active: FIRST_FRIDGE,
+      device: { id: uid(), name: '' },
+      lastSync: 0
+    };
+  }
+
+  function loadDB() {
+    // 1) 已有新结构
+    try {
+      var raw = localStorage.getItem(DB_KEY);
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && d.fridges && d.fridges.length && d.items instanceof Array) {
+          d.v = 2;
+          d.items = d.items.map(function (r) { return normItem(r, d.active || FIRST_FRIDGE); });
+          if (!d.active || !d.fridges.some(function (f) { return f.id === d.active; })) {
+            d.active = d.fridges[0].id;
+          }
+          if (!d.device) d.device = { id: uid(), name: '' };
+          return d;
+        }
+      }
+    } catch (e) {}
+
+    // 2) 从 v1 单冰箱数据迁移
+    var legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null'); } catch (e) {}
+    if (!(legacy instanceof Array) || !legacy.length) {
+      hadLocalData = false;
+      return makeDB();
+    }
+    var out = makeDB();
+    out.items = legacy.map(function (r) { return normItem(r, FIRST_FRIDGE); });
+    persist(out);
+    return out;
+  }
+
+  /* 写 localStorage，并延时同步一份到原生侧（防升级/清数据丢失） */
+  var nativeWriteTimer = null;
+  function persist(target, silent) {
+    var d = target || db;
+    try { localStorage.setItem(DB_KEY, JSON.stringify(d)); } catch (e) {}
+    if (!silent) {
+      try {
+        if (window.FGCloud && window.FGCloud.schedulePush) window.FGCloud.schedulePush();
+      } catch (e) {}
+    }
+    try {
+      clearTimeout(nativeWriteTimer);
+      nativeWriteTimer = setTimeout(function () {
+        var p = nativePlugin('VoiceInput');
+        if (p && typeof p.saveBackup === 'function') {
+          p.saveBackup({ json: JSON.stringify(db) }).catch(function () {});
+        }
+      }, 600);
+    } catch (e) {}
+  }
+  function save() { persist(); }
+
+  function nativePlugin(name) {
+    try {
+      var C = window.Capacitor;
+      if (C && C.Plugins && C.Plugins[name]) return C.Plugins[name];
+    } catch (e) {}
+    return null;
+  }
+
+  /* 本地数据丢了（重装/清缓存/换壳升级）时，从原生备份拉回来 */
+  function restoreFromNative() {
+    if (hadLocalData) return;
+    var p = nativePlugin('VoiceInput');
+    if (!p || typeof p.loadBackup !== 'function') return;
+    p.loadBackup().then(function (res) {
+      if (!res || !res.json) return;
+      var d = JSON.parse(res.json);
+      if (!d || !d.fridges || !d.items || !d.items.length) return;
+      d.items = d.items.map(function (r) { return normItem(r, d.active || FIRST_FRIDGE); });
+      if (!d.device) d.device = { id: uid(), name: '' };
+      db = d;
+      items = d.items;
+      persist();
+      render();
+      toast('已从本机备份恢复 ' + d.items.length + ' 条记录');
+    }).catch(function () {});
   }
 
   /* ---------- 中文数字 ---------- */
@@ -106,17 +223,19 @@
     var addedAt = Date.now();
     items.push({
       id: uid(),
+      fridgeId: db.active,
       name: parsed.name,
       days: parsed.days,
       addedAt: addedAt,
       expireAt: addedAt + parsed.days * 86400000,
       createdText: text,
       archived: false,
-      archivedAt: null
+      archivedAt: null,
+      updatedAt: addedAt
     });
     save();
     render();
-    toast('已记下：' + parsed.name + ' · ' + parsed.days + ' 天');
+    toast('已放进' + fridgeName(db.active) + '：' + parsed.name + ' · ' + parsed.days + ' 天');
   }
 
   /* ---------- 分级 ---------- */
@@ -139,8 +258,36 @@
   }
 
   /* ---------- 渲染 ---------- */
+  function fridgeName(id) {
+    for (var i = 0; i < db.fridges.length; i++) {
+      if (db.fridges[i].id === id) return db.fridges[i].name;
+    }
+    return '冰箱';
+  }
+
+  function renderFridgeBar() {
+    var bar = $('fridgeBar');
+    if (!bar) return;
+    bar.innerHTML = '';
+    db.fridges.forEach(function (f) {
+      var n = items.filter(function (i) { return i.fridgeId === f.id && !i.archived; }).length;
+      var b = document.createElement('button');
+      b.className = 'fridge-chip' + (f.id === db.active ? ' on' : '');
+      b.innerHTML = '<span>' + escapeHtml(f.name) + '</span><i>' + n + '</i>';
+      b.addEventListener('click', function () {
+        if (db.active === f.id) return;
+        db.active = f.id;
+        persist();
+        render();
+      });
+      bar.appendChild(b);
+    });
+  }
+
   function render() {
-    var active = items.filter(function (i) { return !i.archived; });
+    renderFridgeBar();
+    var scope = items.filter(function (i) { return i.fridgeId === db.active; });
+    var active = scope.filter(function (i) { return !i.archived; });
     var groups = { danger: [], warn: [], safe: [], later: [] };
     active.forEach(function (item) {
       var lv = levelOf(item);
@@ -158,10 +305,10 @@
     $('cntDanger').textContent = groups.danger.length;
     $('cntWarn').textContent = groups.warn.length;
     $('cntSafe').textContent = groups.safe.length;
-    $('headerStat').textContent = active.length + ' 样食物在冰箱';
+    $('headerStat').textContent = active.length + ' 样在' + fridgeName(db.active);
     $('emptyState').hidden = active.length > 0;
 
-    var archived = items.filter(function (i) { return i.archived; });
+    var archived = scope.filter(function (i) { return i.archived; });
     $('archiveCount').textContent = archived.length;
     var al = $('archiveList');
     al.innerHTML = '';
@@ -231,6 +378,200 @@
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
     });
+  }
+
+  /* ---------- 冰箱管理 ---------- */
+  function openSheet(id) { var el = $(id); if (el) el.hidden = false; }
+  function closeSheet(id) { var el = $(id); if (el) el.hidden = true; }
+
+  function renderFridgeEdit() {
+    var box = $('fridgeEditList');
+    if (!box) return;
+    box.innerHTML = '';
+    db.fridges.forEach(function (f) {
+      var row = document.createElement('div');
+      row.className = 'fridge-edit-row';
+
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'fridge-edit-name';
+      inp.maxLength = 12;
+      inp.value = f.name;
+      inp.addEventListener('change', function () {
+        var v = inp.value.trim();
+        if (!v) { inp.value = f.name; return; }
+        f.name = v;
+        persist(); render();
+      });
+      inp.addEventListener('blur', function () {
+        var v = inp.value.trim();
+        if (v && v !== f.name) { f.name = v; persist(); render(); }
+      });
+
+      var cnt = items.filter(function (i) { return i.fridgeId === f.id; }).length;
+      var del = document.createElement('button');
+      del.className = 'mini-danger';
+      del.textContent = '删除';
+      del.disabled = db.fridges.length <= 1;
+      del.addEventListener('click', function () {
+        if (db.fridges.length <= 1) { toast('至少要留一个冰箱'); return; }
+        if (cnt > 0) { toast('「' + f.name + '」里还有 ' + cnt + ' 条，先移出再删'); return; }
+        db.fridges = db.fridges.filter(function (x) { return x.id !== f.id; });
+        if (db.active === f.id) db.active = db.fridges[0].id;
+        persist(); render(); renderFridgeEdit();
+        toast('已删除冰箱：' + f.name);
+      });
+
+      row.appendChild(inp);
+      row.appendChild(cnt ? '<span class="fridge-edit-cnt">' + cnt + '</span>' : '');
+      row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  function addFridge() {
+    var inp = $('newFridgeName');
+    var v = (inp.value || '').trim();
+    if (!v) { toast('先给新冰箱起个名字'); return; }
+    if (db.fridges.some(function (f) { return f.name === v; })) { toast('已经有同名冰箱了'); return; }
+    var f = { id: uid(), name: v, createdAt: Date.now() };
+    db.fridges.push(f);
+    db.active = f.id;
+    inp.value = '';
+    persist(); renderFridgeEdit(); render();
+    toast('已新建冰箱：' + v);
+  }
+
+  /* ---------- 家人共享：同步码 ---------- */
+  function b64encode(str) {
+    try {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) {
+      return btoa(unescape(encodeURIComponent(str)));
+    }
+  }
+  function b64decode(b64) {
+    try {
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    } catch (e) {
+      return decodeURIComponent(escape(atob(b64)));
+    }
+  }
+
+  function buildPayload() {
+    return {
+      v: 2,
+      d: (db.device && db.device.name) || '家人',
+      t: Date.now(),
+      f: db.fridges.map(function (f) { return [f.id, f.name]; }),
+      i: items.map(function (i) {
+        return [i.id, i.fridgeId, i.name, i.days, i.addedAt,
+                i.archived ? 1 : 0, i.archivedAt || 0, i.updatedAt || i.addedAt];
+      })
+    };
+  }
+
+  function genCode() {
+    var nameInput = $('deviceName');
+    if (nameInput) {
+      var nm = (nameInput.value || '').trim();
+      if (nm) { db.device.name = nm; persist(); }
+    }
+    $('syncOut').value = b64encode(JSON.stringify(buildPayload()));
+    toast('同步码已生成，发给家人吧');
+  }
+
+  function copyCode() {
+    var ta = $('syncOut');
+    if (!ta.value) { toast('先生成同步码'); return; }
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    if (ok) { toast('已复制，去发给家人吧'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(ta.value).then(function () { toast('已复制'); })
+        .catch(function () { toast('长按上面的码手动复制'); });
+    } else {
+      toast('长按上面的码手动复制');
+    }
+  }
+
+  /* 把一份远端清单合并进来（同步码和云端共用），返回实际变更条数 */
+  function applyPayload(data) {
+    if (!data || !data.f || !data.i) return 0;
+    var changes = 0, map = {};
+
+    data.f.forEach(function (row) {
+      var id = String(row[0]);
+      var name = String(row[1] || '共享冰箱');
+      var hit = null;
+      for (var k = 0; k < db.fridges.length; k++) if (db.fridges[k].id === id) hit = db.fridges[k];
+      if (!hit) {
+        hit = { id: id, name: name, createdAt: Date.now() };
+        db.fridges.push(hit);
+        changes++;
+      }
+      map[id] = hit.id;
+    });
+
+    data.i.forEach(function (row) {
+      var id = String(row[0]);
+      var addedAt = Number(row[4]) || Date.now();
+      var days = Number(row[3]) || 7;
+      var obj = {
+        id: id,
+        fridgeId: map[String(row[1])] || db.active,
+        name: String(row[2] || '未命名'),
+        days: days,
+        addedAt: addedAt,
+        expireAt: addedAt + days * 86400000,
+        createdText: '',
+        archived: !!row[5],
+        archivedAt: Number(row[6]) || null,
+        updatedAt: Number(row[7]) || addedAt
+      };
+      var ex = null;
+      for (var k = 0; k < items.length; k++) if (items[k].id === id) ex = items[k];
+      if (!ex) {
+        items.push(obj);
+        changes++;
+      } else if (obj.updatedAt > (ex.updatedAt || 0)) {
+        ex.name = obj.name; ex.days = obj.days; ex.addedAt = obj.addedAt;
+        ex.expireAt = obj.expireAt; ex.archived = obj.archived;
+        ex.archivedAt = obj.archivedAt; ex.updatedAt = obj.updatedAt;
+        ex.fridgeId = obj.fridgeId;
+        changes++;
+      }
+    });
+
+    return changes;
+  }
+
+  function mergeCode() {
+    var raw = ($('syncIn').value || '').replace(/\s/g, '');
+    if (!raw) { toast('先粘贴家人的同步码'); return; }
+    var data = null;
+    try { data = JSON.parse(b64decode(raw)); }
+    catch (e) {
+      try { data = JSON.parse(raw); }
+      catch (e2) { toast('这串码不对，检查有没有复制完整'); return; }
+    }
+    if (!data || !data.f || !data.i) { toast('这串码不对'); return; }
+
+    var changes = applyPayload(data);
+    db.lastSync = Date.now();
+    persist();
+    render();
+    renderFridgeEdit();
+    $('syncIn').value = '';
+    toast(changes ? ('合并完成，更新 ' + changes + ' 项') : '对方的清单和你这边一样，不用合并');
   }
 
   /* ---------- 语音录入 ----------
@@ -540,6 +881,91 @@
   var asrMask = document.querySelector('#asrPanel .sheet-mask');
   if (asrMask) asrMask.addEventListener('click', closeAsrPanel);
 
+  /* ---------- 冰箱与共享面板事件 ---------- */
+  var fridgeManage = $('fridgeManage');
+  if (fridgeManage) fridgeManage.addEventListener('click', function () {
+    renderFridgeEdit();
+    openSheet('fridgePanel');
+  });
+  var fridgeClose = $('fridgeClose');
+  if (fridgeClose) fridgeClose.addEventListener('click', function () { closeSheet('fridgePanel'); });
+
+  var addFridgeBtn = $('addFridgeBtn');
+  if (addFridgeBtn) addFridgeBtn.addEventListener('click', addFridge);
+  var newFridgeName = $('newFridgeName');
+  if (newFridgeName) newFridgeName.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') addFridge();
+  });
+
+  var openShareBtn = $('openShareBtn');
+  if (openShareBtn) openShareBtn.addEventListener('click', function () {
+    closeSheet('fridgePanel');
+    var dn = $('deviceName');
+    if (dn) dn.value = (db.device && db.device.name) || '';
+    openSheet('sharePanel');
+    if (window.FGCloud && window.FGCloud.updateUI) window.FGCloud.updateUI();
+  });
+
+  /* ---------- 云同步按钮 ---------- */
+  var createGroupBtn = $('createGroupBtn');
+  if (createGroupBtn) createGroupBtn.addEventListener('click', function () {
+    var api = window.FGCloud;
+    if (!api) { toast('同步模块没加载，先用下面的同步码'); return; }
+    if (!navigator.onLine) { toast('现在没网，创建不了家庭组'); return; }
+    toast('正在创建……');
+    api.create().then(function (r) {
+      if (r && r.ok) toast('家庭组已创建，把组码告诉家人');
+      else toast('创建失败：' + ((r && r.message) || '网络问题'));
+    });
+  });
+
+  var joinGroupBtn = $('joinGroupBtn');
+  if (joinGroupBtn) joinGroupBtn.addEventListener('click', function () {
+    var api = window.FGCloud;
+    if (!api) { toast('同步模块没加载，先用下面的同步码'); return; }
+    var code = ($('joinCodeInput').value || '').replace(/\s/g, '').toUpperCase();
+    if (code.length < 6) { toast('组码是 8 位，检查一下'); return; }
+    if (!navigator.onLine) { toast('现在没网，加入不了家庭组'); return; }
+    toast('正在加入……');
+    api.join(code).then(function (r) {
+      if (r && r.ok) toast('已加入家庭组，清单已同步');
+      else toast('加入失败：' + ((r && r.message) || '组码不对或网络问题'));
+    });
+  });
+
+  var syncNowBtn = $('syncNowBtn');
+  if (syncNowBtn) syncNowBtn.addEventListener('click', function () {
+    var api = window.FGCloud;
+    if (!api) return;
+    if (!navigator.onLine) { toast('现在没网，等有网再同步'); return; }
+    toast('正在同步……');
+    api.syncNow(true).then(function (r) {
+      if (r && r.ok) toast(r.merged ? ('同步完成，更新 ' + r.merged + ' 项') : '同步完成，已是最新');
+      else toast('同步失败：' + ((r && r.message) || '网络问题'));
+    });
+  });
+
+  var leaveGroupBtn = $('leaveGroupBtn');
+  if (leaveGroupBtn) leaveGroupBtn.addEventListener('click', function () {
+    var api = window.FGCloud;
+    if (!api) return;
+    api.leave();
+    toast('已退出家庭组，本机清单还在');
+  });
+  var shareClose = $('shareClose');
+  if (shareClose) shareClose.addEventListener('click', function () { closeSheet('sharePanel'); });
+  var genCodeBtn = $('genCodeBtn');
+  if (genCodeBtn) genCodeBtn.addEventListener('click', genCode);
+  var copyCodeBtn = $('copyCodeBtn');
+  if (copyCodeBtn) copyCodeBtn.addEventListener('click', copyCode);
+  var mergeCodeBtn = $('mergeCodeBtn');
+  if (mergeCodeBtn) mergeCodeBtn.addEventListener('click', mergeCode);
+
+  var fridgeMask = document.querySelector('#fridgePanel .sheet-mask');
+  if (fridgeMask) fridgeMask.addEventListener('click', function () { closeSheet('fridgePanel'); });
+  var shareMask = document.querySelector('#sharePanel .sheet-mask');
+  if (shareMask) shareMask.addEventListener('click', function () { closeSheet('sharePanel'); });
+
   $('archiveToggle').addEventListener('click', function () {
     var al = $('archiveList');
     al.hidden = !al.hidden;
@@ -553,5 +979,18 @@
     toastTimer = setTimeout(function () { t.hidden = true; }, 2200);
   }
 
+  /* ---------- 对外接口（云同步模块用） ---------- */
+  window.FG = {
+    get db() { return db; },
+    persist: persist,
+    render: render,
+    renderFridgeEdit: renderFridgeEdit,
+    toast: toast,
+    buildPayload: buildPayload,
+    applyPayload: applyPayload
+  };
+
   render();
+  restoreFromNative();
+  if (window.FGCloud && window.FGCloud.updateUI) window.FGCloud.updateUI();
 })();

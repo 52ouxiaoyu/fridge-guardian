@@ -145,3 +145,55 @@ main{padding:14px 14px 0}
   padding:12px;font-size:14px;font-weight:600;cursor:pointer}
 .btn-primary{flex:1;border:0;background:var(--green);color:#fff;border-radius:12px;
   padding:12px;font-size:14px;font-weight:600;cursor:pointer}
+
+/* ---------- 冰箱切换条 ---------- */
+.fridge-bar-wrap{display:flex;align-items:center;gap:8px;padding:10px 16px 2px;background:#fff;
+  border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
+.fridge-bar{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  flex:1;min-width:0;padding-bottom:6px;scrollbar-width:none}
+.fridge-bar::-webkit-scrollbar{display:none}
+.fridge-chip{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);
+  background:#fff;color:var(--sub);font-size:13px;font-weight:600;padding:7px 12px;
+  border-radius:16px;cursor:pointer;white-space:nowrap}
+.fridge-chip i{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:#C9D3CE;
+  min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;padding:0 4px}
+.fridge-chip.on{border-color:var(--green);background:var(--green-soft);color:var(--green)}
+.fridge-chip.on i{background:var(--green)}
+.fridge-manage{flex:none;border:1px solid var(--line);background:#fff;color:var(--sub);
+  font-size:12px;padding:6px 10px;border-radius:10px;cursor:pointer}
+
+/* ---------- 冰箱管理面板 ---------- */
+.fridge-edit-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;
+  max-height:40vh;overflow-y:auto}
+.fridge-edit-row{display:flex;align-items:center;gap:8px}
+.fridge-edit-name{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;
+  padding:10px 12px;font-size:14px;outline:none;background:#FBFCFB;color:var(--ink)}
+.fridge-edit-name:focus{border-color:var(--green)}
+.fridge-edit-cnt{flex:none;font-size:11px;color:var(--sub);background:#F2F5F3;
+  border-radius:9px;padding:3px 8px}
+.mini-danger{flex:none;border:1px solid #F3D6D6;background:#FDF3F3;color:#C0504D;
+  font-size:12px;padding:8px 10px;border-radius:9px;cursor:pointer}
+.mini-danger:disabled{opacity:.35;cursor:default}
+.fridge-add-row{display:flex;gap:8px}
+.fridge-add-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;
+  padding:11px 12px;font-size:14px;outline:none;background:#FBFCFB}
+.fridge-add-row input:focus{border-color:var(--green)}
+.mini-primary{flex:none;border:0;background:var(--green);color:#fff;border-radius:10px;
+  padding:0 16px;font-size:14px;font-weight:600;cursor:pointer}
+
+/* ---------- 共享面板 ---------- */
+.wide{width:100%!important;flex:none!important;display:block;margin-top:10px}
+.sheet-divider{height:1px;background:var(--line);margin:18px 0 14px}
+.code-area{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  font-size:11px;line-height:1.5;font-family:ui-monospace,Menlo,monospace;color:var(--sub);
+  background:#FBFCFB;resize:none;outline:none;word-break:break-all}
+.code-area:focus{border-color:var(--green)}
+.or-line{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--sub);font-size:11px}
+.or-line::before,.or-line::after{content:"";flex:1;height:1px;background:var(--line)}
+.cloud-code-row{display:flex;align-items:center;gap:10px;background:var(--green-soft);
+  border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.cloud-code-row span{font-size:12px;color:var(--green)}
+.cloud-code-row b{font-size:20px;letter-spacing:3px;color:var(--green);
+  font-family:ui-monospace,Menlo,monospace}
+.cloud-state{font-size:12px;color:var(--sub);text-align:center;margin:8px 0 4px}
+.sheet-card{max-height:86vh;overflow-y:auto;-webkit-overflow-scrolling:touch}

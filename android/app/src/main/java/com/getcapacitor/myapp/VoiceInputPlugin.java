@@ -3,7 +3,9 @@ package com.getcapacitor.myapp;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
@@ -317,6 +319,44 @@ public class VoiceInputPlugin extends Plugin {
             } catch (Throwable ignored) {
             }
             recognizer = null;
+        }
+    }
+
+    /* ---------- 数据备份（防升级/清缓存丢数据） ---------- */
+    private static final String PREFS_NAME = "fridge_guardian";
+    private static final String KEY_BACKUP = "db_backup";
+
+    @PluginMethod
+    public void saveBackup(PluginCall call) {
+        try {
+            String json = call.getString("json", "");
+            if (json == null || json.length() == 0) {
+                call.reject("EMPTY_DATA");
+                return;
+            }
+            SharedPreferences sp = getContext()
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            sp.edit().putString(KEY_BACKUP, json).apply();
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("bytes", json.length());
+            call.resolve(ret);
+        } catch (Throwable t) {
+            call.reject("SAVE_FAILED");
+        }
+    }
+
+    @PluginMethod
+    public void loadBackup(PluginCall call) {
+        try {
+            SharedPreferences sp = getContext()
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String json = sp.getString(KEY_BACKUP, "");
+            JSObject ret = new JSObject();
+            ret.put("json", json == null ? "" : json);
+            call.resolve(ret);
+        } catch (Throwable t) {
+            call.reject("LOAD_FAILED");
         }
     }
 
