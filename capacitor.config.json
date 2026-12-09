@@ -1,0 +1,15 @@
+{
+  "appId": "com.youxiaoyu.fridgeguardian",
+  "appName": "冰箱鲜管家",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#4CAF50",
+      "showSpinner": false
+    }
+  }
+}

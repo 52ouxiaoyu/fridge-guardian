@@ -1,0 +1,21 @@
+# 依赖
+node_modules/
+package-lock.json
+
+# Android 构建产物
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/app/src/main/assets/public/
+
+# IDE / 系统
+.DS_Store
+.idea/
+*.iml
+.vscode/
+
+# 临时文件
+*.log
+*.tmp
