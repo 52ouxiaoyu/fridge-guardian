@@ -96,6 +96,8 @@ main{padding:14px 14px 0}
   width:100%;transition:transform .2s}
 .food-card.swiped .content{transform:translateX(-80px)}
 .food-emoji{font-size:22px;margin-right:10px}
+/* 双食材图标：缩小并收紧间距，保证名称不被挤掉 */
+.food-emoji.two{font-size:15px;letter-spacing:-2px;margin-right:7px}
 .food-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
 .food-name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .food-meta{font-size:11px;color:var(--sub);margin-top:2px;white-space:nowrap;
