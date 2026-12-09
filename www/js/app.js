@@ -65,7 +65,8 @@
       items: [],
       active: FIRST_FRIDGE,
       device: { id: uid(), name: '' },
-      lastSync: 0
+      lastSync: 0,
+      deleted: []            // 永久删除的墓碑：[{id, at}]，防止同步时被家人手机又带回来
     };
   }
 
@@ -82,6 +83,7 @@
             d.active = d.fridges[0].id;
           }
           if (!d.device) d.device = { id: uid(), name: '' };
+          if (!(d.deleted instanceof Array)) d.deleted = [];
           return d;
         }
       }
@@ -102,6 +104,23 @@
 
   /* 写 localStorage，并延时同步一份到原生侧（防升级/清数据丢失） */
   var nativeWriteTimer = null;
+  /* 永久删除的墓碑：只记 id，不记内容。
+     存在的唯一理由：同步码/云端是「按 id 合并」，本地删掉的记录如果对方清单里还在，
+     下次同步就会被重新加回来。有了墓碑，合并时直接跳过，删了就是真的删了。 */
+  var TOMB_MAX = 300;
+  function tombOf(id) {
+    var t = db.deleted;
+    if (!(t instanceof Array)) return null;
+    for (var k = 0; k < t.length; k++) if (t[k].id === id) return t[k];
+    return null;
+  }
+  function markDeleted(id) {
+    if (!(db.deleted instanceof Array)) db.deleted = [];
+    if (tombOf(id)) return;
+    db.deleted.push({ id: id, at: Date.now() });
+    if (db.deleted.length > TOMB_MAX) db.deleted = db.deleted.slice(-TOMB_MAX);
+  }
+
   function persist(target, silent) {
     var d = target || db;
     try { localStorage.setItem(DB_KEY, JSON.stringify(d)); } catch (e) {}
@@ -510,15 +529,92 @@
       div.className = 'archive-item';
       // 同名食物常有多个，显示移出日期 + 时间才能区分
       var when = item.archivedAt || item.updatedAt || item.addedAt;
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn danger' + (armDel === item.id ? ' armed' : '');
+      delBtn.dataset.id = item.id;
+      delBtn.textContent = armDel === item.id ? '确认删除' : '永久删除';
+      delBtn.onclick = function () {
+        if (armDel !== item.id) { armForDelete(item.id); return; }
+        purgeItem(item);
+      };
+      var backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'btn';
+      backBtn.textContent = '放回冰箱';
+      backBtn.onclick = function () {
+        resetArms();
+        item.archived = false; item.archivedAt = null; item.updatedAt = Date.now();
+        save(); render();
+      };
+
       div.innerHTML = '<span class="arc-emoji">' + emojiOf(item.name) + '</span>' +
         '<span class="arc-main"><span class="n">' + escapeHtml(item.name) + '</span>' +
-        '<span class="arc-meta">' + fmtArchivedAt(when) + '</span></span>' +
-        '<button class="btn">放回冰箱</button>';
-      div.querySelector('button').onclick = function () {
-        item.archived = false; item.archivedAt = null; save(); render();
-      };
+        '<span class="arc-meta">' + fmtArchivedAt(when) + '</span></span>';
+      div.appendChild(delBtn);
+      div.appendChild(backBtn);
       al.appendChild(div);
     });
+
+    // 归档为空时把列表收起来，标题和「清空」都不显示数量
+    var clearBtn = $('archiveClear');
+    if (clearBtn) {
+      var armed = armClear > 0;
+      clearBtn.hidden = archived.length === 0;
+      clearBtn.textContent = armed ? '真的清空？' : '清空';
+      clearBtn.classList.toggle('armed', armed);
+    }
+    if (!archived.length) {
+      al.hidden = true;
+      armDel = null; armClear = 0;
+    }
+  }
+
+  /* 归档区的两步确认：先点一次按钮变红，再点一次才真的删；4 秒没动手自动复位 */
+  var armDel = null;      // 正在等第二次确认的食物 id
+  var armClear = 0;       // 「清空」的确认时间戳，0 = 未激活
+  var armTimer = null;
+
+  function resetArms() {
+    armDel = null; armClear = 0;
+    clearTimeout(armTimer); armTimer = null;
+  }
+  function armTimeout() {
+    clearTimeout(armTimer);
+    armTimer = setTimeout(function () { resetArms(); render(); }, 4000);
+  }
+  function armForDelete(id) {
+    armClear = 0;
+    armDel = id;
+    armTimeout();
+    render();
+  }
+
+  function purgeItem(item) {
+    resetArms();
+    for (var k = items.length - 1; k >= 0; k--) {
+      if (items[k].id === item.id) items.splice(k, 1);
+    }
+    markDeleted(item.id);
+    save();
+    render();
+    toast('已永久删除：' + item.name);
+  }
+
+  function clearArchived() {
+    var n = 0;
+    for (var k = items.length - 1; k >= 0; k--) {
+      if (items[k].fridgeId === db.active && items[k].archived) {
+        markDeleted(items[k].id);
+        items.splice(k, 1);
+        n++;
+      }
+    }
+    resetArms();
+    if (!n) { render(); toast('没有可清空的记录'); return; }
+    save();
+    render();
+    toast('已永久删除 ' + n + ' 条');
   }
 
   function archiveItem(item) {
@@ -700,6 +796,9 @@
       i: items.map(function (i) {
         return [i.id, i.fridgeId, i.name, i.days, i.addedAt,
                 i.archived ? 1 : 0, i.archivedAt || 0, i.updatedAt || i.addedAt];
+      }),
+      x: (db.deleted instanceof Array ? db.deleted : []).map(function (d) {
+        return [d.id, d.at || 0];
       })
     };
   }
@@ -735,6 +834,17 @@
     if (!data || !data.f || !data.i) return 0;
     var changes = 0, map = {};
 
+    // 先处理对方的永久删除（x = [[id, at], ...]），本地有也一起删掉
+    if (data.x instanceof Array) {
+      data.x.forEach(function (row) {
+        var did = String(row[0]);
+        markDeleted(did);
+        for (var k = items.length - 1; k >= 0; k--) {
+          if (items[k].id === did) { items.splice(k, 1); changes++; }
+        }
+      });
+    }
+
     data.f.forEach(function (row) {
       var id = String(row[0]);
       var name = String(row[1] || '共享冰箱');
@@ -750,8 +860,10 @@
 
     data.i.forEach(function (row) {
       var id = String(row[0]);
+      if (tombOf(id)) return;              // 已被永久删除，不许回来
       var addedAt = Number(row[4]) || Date.now();
-      var days = Number(row[3]) || 7;
+      var daysNum = Number(row[3]);
+      var days = isFinite(daysNum) && daysNum >= 0 ? daysNum : 7;
       var obj = {
         id: id,
         fridgeId: map[String(row[1])] || db.active,
@@ -1246,6 +1358,18 @@
   $('archiveToggle').addEventListener('click', function () {
     var al = $('archiveList');
     al.hidden = !al.hidden;
+    if (al.hidden) { resetArms(); $('archiveClear').classList.remove('armed'); }
+  });
+
+  var archiveClearBtn = $('archiveClear');
+  if (archiveClearBtn) archiveClearBtn.addEventListener('click', function () {
+    if (!armClear) {
+      armDel = null; armClear = Date.now();
+      armTimeout();
+      render();
+      return;
+    }
+    clearArchived();
   });
 
   var toastTimer;
