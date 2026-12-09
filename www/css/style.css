@@ -17,11 +17,14 @@ body{padding-bottom:40px}
 .brand-icon{width:40px;height:40px;display:block;object-fit:contain;border-radius:10px}
 .brand h1{font-size:20px;margin:0;font-weight:600;letter-spacing:.5px;color:var(--green)}
 .slogan{font-size:11px;margin:3px 0 0;color:var(--sub)}
-.header-stat{margin-top:12px;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.header-stat > span:first-child{background:var(--green-soft);color:var(--green);
-  padding:5px 12px;border-radius:14px;font-weight:600}
+.brand-text{flex:1;min-width:0}
+/* 三点设置：用三个圆点画，避免某些安卓字体缺 ⋮ 字符 */
+.more-btn{flex:none;width:34px;height:34px;border:0;background:none;padding:0;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:50%}
+.more-btn span{display:block;width:4px;height:4px;border-radius:50%;background:var(--sub)}
+.more-btn:active{background:#F2F5F3}
 .version-badge{color:var(--sub);font-size:11px;background:#FBFCFB;
-  border:1px solid var(--line);padding:3px 8px;border-radius:10px;letter-spacing:.3px}
+  border:1px solid var(--line);padding:2px 7px;border-radius:9px;letter-spacing:.3px}
 main{padding:14px 14px 0}
 
 .voice-card{background:var(--card);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
@@ -124,8 +127,18 @@ main{padding:14px 14px 0}
 /* hidden 属性优先级修正：避免 display:flex 覆盖导致元素无法隐藏 */
 [hidden]{display:none!important}
 
-.gear-btn{border:1px solid var(--line);background:#fff;color:var(--sub);font-size:11px;
-  padding:4px 10px;border-radius:10px;cursor:pointer}
+/* ---------- 设置面板 ---------- */
+.menu-list{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.menu-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);
+  background:#fff;padding:14px 14px;font-size:14px;color:var(--ink);cursor:pointer;text-align:left;
+  font-family:inherit}
+.menu-row:last-child{border-bottom:0}
+.menu-row:active{background:#F7FAF8}
+.menu-label{flex:1;min-width:0}
+.menu-arrow{font-style:normal;color:var(--sub);font-size:16px;line-height:1}
+.menu-hint{font-style:normal;font-size:12px;color:var(--sub)}
+.menu-foot{margin:14px 0 0;text-align:center;font-size:11px;color:var(--sub);
+  display:flex;align-items:center;justify-content:center;gap:6px}
 
 .sheet{position:fixed;top:0;left:0;right:0;bottom:0;z-index:200;
   display:flex;align-items:flex-end;justify-content:center}

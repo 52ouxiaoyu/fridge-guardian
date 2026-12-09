@@ -32,14 +32,25 @@
 
   function normItem(raw, fallbackFridge) {
     var addedAt = raw && raw.addedAt ? raw.addedAt : Date.now();
-    var days = raw && typeof raw.days === 'number' && raw.days > 0 ? raw.days : 7;
+    // days=0 是「今天就到期」，不能当成缺值补成 7 天
+    var days = raw && typeof raw.days === 'number' && raw.days >= 0 ? raw.days : 7;
+    var expireAt = (raw && raw.expireAt) || null;
+    if (!expireAt) {
+      if (days === 0) {
+        var eod = new Date(addedAt);
+        eod.setHours(23, 59, 59, 999);
+        expireAt = eod.getTime();
+      } else {
+        expireAt = addedAt + days * 86400000;
+      }
+    }
     return {
       id: (raw && raw.id) || uid(),
       fridgeId: (raw && raw.fridgeId) || fallbackFridge,
       name: String((raw && raw.name) || '未命名'),
       days: days,
       addedAt: addedAt,
-      expireAt: (raw && raw.expireAt) || (addedAt + days * 86400000),
+      expireAt: expireAt,
       createdText: (raw && raw.createdText) || '',
       archived: !!(raw && raw.archived),
       archivedAt: (raw && raw.archivedAt) || null,
@@ -382,8 +393,8 @@
     $('cntDanger').textContent = groups.danger.length;
     $('cntWarn').textContent = groups.warn.length;
     $('cntSafe').textContent = groups.safe.length;
-    $('headerStat').textContent = active.length + ' 样在' + fridgeName(db.active);
     $('emptyState').hidden = active.length > 0;
+    renderSettingsInfo();
 
     var archived = scope.filter(function (i) { return i.archived; });
     $('archiveCount').textContent = archived.length;
@@ -472,6 +483,14 @@
   function openSheet(id) { var el = $(id); if (el) el.hidden = false; }
   function closeSheet(id) { var el = $(id); if (el) el.hidden = true; }
 
+  /* 设置面板里的统计：冰箱数 + 食物数（原来重复显示在标题下的那句搬到这里） */
+  function renderSettingsInfo() {
+    var hint = $('menuFridgeHint');
+    if (!hint) return;
+    var total = items.filter(function (i) { return !i.archived; }).length;
+    hint.textContent = db.fridges.length + ' 个冰箱 · ' + total + ' 样';
+  }
+
   function renderFridgeEdit() {
     var box = $('fridgeEditList');
     if (!box) return;
@@ -496,22 +515,31 @@
         if (v && v !== f.name) { f.name = v; persist(); render(); }
       });
 
-      var cnt = items.filter(function (i) { return i.fridgeId === f.id; }).length;
+      // 统计这个冰箱里还在的食物（已移出的不算，避免永远删不掉）
+      var cnt = items.filter(function (i) { return i.fridgeId === f.id && !i.archived; }).length;
       var del = document.createElement('button');
       del.className = 'mini-danger';
       del.textContent = '删除';
       del.disabled = db.fridges.length <= 1;
       del.addEventListener('click', function () {
         if (db.fridges.length <= 1) { toast('至少要留一个冰箱'); return; }
-        if (cnt > 0) { toast('「' + f.name + '」里还有 ' + cnt + ' 条，先移出再删'); return; }
+        if (cnt > 0) { toast('「' + f.name + '」里还有 ' + cnt + ' 样，先移出再删'); return; }
         db.fridges = db.fridges.filter(function (x) { return x.id !== f.id; });
+        // 这个冰箱里已移出的旧记录一起清掉，否则数据会挂在已经不存在的冰箱上
+        var kept = (db.items || items).filter(function (x) { return x.fridgeId !== f.id; });
+        db.items = items = kept;
         if (db.active === f.id) db.active = db.fridges[0].id;
         persist(); render(); renderFridgeEdit();
         toast('已删除冰箱：' + f.name);
       });
 
       row.appendChild(inp);
-      row.appendChild(cnt ? '<span class="fridge-edit-cnt">' + cnt + '</span>' : '');
+      if (cnt > 0) {
+        var badge = document.createElement('span');
+        badge.className = 'fridge-edit-cnt';
+        badge.textContent = cnt;
+        row.appendChild(badge);
+      }
       row.appendChild(del);
       box.appendChild(row);
     });
@@ -976,8 +1004,28 @@
     if (e.key === 'Enter') $('manualBtn').click();
   });
 
-  var asrOpen = $('asrOpen');
-  if (asrOpen) asrOpen.addEventListener('click', openAsrPanel);
+  /* ---------- 设置（标题右侧三点） ---------- */
+  var settingsBtn = $('settingsBtn');
+  if (settingsBtn) settingsBtn.addEventListener('click', function () {
+    renderSettingsInfo();
+    openSheet('settingsPanel');
+  });
+  var settingsMask = document.querySelector('#settingsPanel .sheet-mask');
+  if (settingsMask) settingsMask.addEventListener('click', function () { closeSheet('settingsPanel'); });
+
+  var menuVoice = $('menuVoice');
+  if (menuVoice) menuVoice.addEventListener('click', function () {
+    closeSheet('settingsPanel');
+    openAsrPanel();
+  });
+  var menuShare = $('menuShare');
+  if (menuShare) menuShare.addEventListener('click', function () {
+    closeSheet('settingsPanel');
+    var dn = $('deviceName');
+    if (dn) dn.value = (db.device && db.device.name) || '';
+    openSheet('sharePanel');
+    if (window.FGCloud && window.FGCloud.updateUI) window.FGCloud.updateUI();
+  });
   var asrCancel = $('asrCancel');
   if (asrCancel) asrCancel.addEventListener('click', closeAsrPanel);
   var asrSave = $('asrSave');
@@ -994,6 +1042,12 @@
   if (asrMask) asrMask.addEventListener('click', closeAsrPanel);
 
   /* ---------- 冰箱与共享面板事件 ---------- */
+  var menuFridge = $('menuFridge');
+  if (menuFridge) menuFridge.addEventListener('click', function () {
+    closeSheet('settingsPanel');
+    renderFridgeEdit();
+    openSheet('fridgePanel');
+  });
   var fridgeManage = $('fridgeManage');
   if (fridgeManage) fridgeManage.addEventListener('click', function () {
     renderFridgeEdit();
