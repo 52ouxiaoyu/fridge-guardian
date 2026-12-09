@@ -159,6 +159,7 @@
     if (!text) return null;
 
     var days = null;
+    var until = null;
     var dateMatch = text.match(/(?:到|至)?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
     if (dateMatch) {
       var now = new Date();
@@ -170,9 +171,34 @@
       text = text.replace(dateMatch[0], '');
     }
 
+    // 具体时间点到期：明早8点 / 今晚9点 / 下午3点 / 20点 / 中午12点
+    if (days === null) {
+      var tm = text.match(/(?:(今|明|后)(天|日|早|晚))?\s*(?:(上午|早上|早晨|凌晨|中午|下午|傍晚|晚上|夜里|夜间)\s*)?(\d{1,2}|[一二三四五六七八九十]{1,2})\s*(?:点|[時时])/);
+      if (tm) {
+        var hour = cnToInt(tm[4]);
+        if (!isNaN(hour) && hour >= 0 && hour <= 24) {
+          var dayWord = tm[1] || '';
+          var dayUnit = tm[2] || '';
+          // 「明早」「今晚」这种把时间词并在一起的，补出上午/晚上
+          var ap = tm[3] || (dayUnit === '早' ? '早上' : (dayUnit === '晚' ? '晚上' : ''));
+          if (/下午|傍晚|晚上|夜里|夜间/.test(ap) && hour < 12) hour += 12;
+          if (/上午|早上|早晨|凌晨/.test(ap) && hour === 12) hour = 0;
+          var base = new Date();
+          var off = dayWord === '明' ? 1 : (dayWord === '后' ? 2 : 0);
+          base.setDate(base.getDate() + off);
+          base.setHours(hour, 0, 0, 0);
+          // 没说哪天且该时刻今天已过，顺延到明天同一时刻
+          if (off === 0 && base.getTime() <= Date.now()) base.setDate(base.getDate() + 1);
+          until = base.getTime();
+          days = (until - Date.now()) / 86400000;
+          text = text.replace(tm[0], '');
+        }
+      }
+    }
+
     // 惯用说法先认（长的在前，避免"一年半"被"半年"截断）
     if (days === null) {
-      var FIXED = [['一年半', 548], ['半年', 183], ['半个月', 15], ['一年', 365]];
+      var FIXED = [['大后天', 3], ['一年半', 548], ['后天', 2], ['明天', 1], ['半年', 183], ['半个月', 15], ['一年', 365]];
       for (var f = 0; f < FIXED.length; f++) {
         if (text.indexOf(FIXED[f][0]) >= 0) {
           days = FIXED[f][1];
@@ -182,8 +208,14 @@
       }
     }
 
+    // 半天（「半个月」已被上面的 FIXED 先吃掉，不会冲突）
     if (days === null) {
-      // 单位：天/日/周/星期/月/年
+      var halfM = text.match(/半\s*个?\s*天/);
+      if (halfM) { days = 0.5; text = text.replace(halfM[0], ''); }
+    }
+
+    if (days === null) {
+      // 单位：天/日/周/星期/月/年（「零天」「0天」由这里按中文数字得 0）
       var unitMatch = text.match(/([零一二两三四五六七八九十\d]+)\s*(?:个\s*)?(天|日|周|星期|个月|月|年)/);
       if (unitMatch) {
         var num = cnToInt(unitMatch[1]);
@@ -196,6 +228,17 @@
           text = text.replace(unitMatch[0], '');
         }
       }
+    }
+
+    // 语音常把「零天」听成「零点」，也当今天吃掉
+    if (days === null) {
+      var zeroM = text.match(/(?:零|[0O])\s*[点時时]/);
+      if (zeroM) { days = 0; text = text.replace(zeroM[0], ''); }
+    }
+    // 「今天」「当天」兜底（放在单位解析之后，避免抢掉"今天买的酸奶 3天"里的 3 天）
+    if (days === null) {
+      var todayM = text.match(/今[天日]|当[天日]/);
+      if (todayM) { days = 0; text = text.replace(todayM[0], ''); }
     }
 
     // 常用食物默认保质期（没说天数时）
@@ -213,7 +256,7 @@
 
     var name = text.replace(/[，,。！!\s]+$/, '').replace(/^[，,。！!\s]+/, '').trim();
     if (!name) return null;
-    return { name: name, days: days };
+    return { name: name, days: days, until: until };
   }
 
   /* ---------- 添加 ---------- */
@@ -221,13 +264,25 @@
     var parsed = parseInput(text);
     if (!parsed) { toast('没听清楚，再说一次试试'); return; }
     var addedAt = Date.now();
+    var expireAt;
+    if (parsed.until) {
+      // 说了具体钟点，就精确到那一刻
+      expireAt = parsed.until;
+    } else if (parsed.days === 0) {
+      // 「今天到期」给到当天结束，而不是立刻算过期
+      var endOfDay = new Date(addedAt);
+      endOfDay.setHours(23, 59, 59, 999);
+      expireAt = endOfDay.getTime();
+    } else {
+      expireAt = addedAt + parsed.days * 86400000;
+    }
     items.push({
       id: uid(),
       fridgeId: db.active,
       name: parsed.name,
       days: parsed.days,
       addedAt: addedAt,
-      expireAt: addedAt + parsed.days * 86400000,
+      expireAt: expireAt,
       createdText: text,
       archived: false,
       archivedAt: null,
@@ -235,13 +290,35 @@
     });
     save();
     render();
-    toast('已放进' + fridgeName(db.active) + '：' + parsed.name + ' · ' + parsed.days + ' 天');
+    toast('已记录：' + parsed.name + ' · ' + fmtWhen(parsed));
   }
 
   /* ---------- 分级 ---------- */
+  function fmtDays(d) {
+    if (d === 0) return '今天';
+    if (d === 0.5) return '半天';
+    if (d < 1) return Math.max(1, Math.round(d * 24)) + ' 小时';
+    if (Math.abs(d - Math.round(d)) > 0.02) return Math.round(d * 24) + ' 小时';
+    return Math.round(d) + ' 天';
+  }
+  // 说了具体钟点时，反馈成「明天 08:00」这种确定性说法，避免歧义
+  function fmtWhen(p) {
+    if (!p.until) return fmtDays(p.days);
+    var d = new Date(p.until), n = new Date();
+    var hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    if (d.toDateString() === n.toDateString()) return '今天 ' + hh;
+    var t = new Date(n.getTime() + 86400000);
+    if (d.toDateString() === t.toDateString()) return '明天 ' + hh;
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hh;
+  }
   function levelOf(item) {
-    var remain = Math.ceil((item.expireAt - Date.now()) / 86400000);
-    if (remain <= 0) return { key: 'danger', remain: remain, label: '已过期' };
+    var ms = item.expireAt - Date.now();
+    if (ms <= 0) return { key: 'danger', label: '已过期' };
+    var hours = ms / 3600000;
+    // 不足一天显示小时，避免「半天」被四舍五入成 1 天
+    if (hours <= 12) return { key: 'danger', label: Math.max(1, Math.round(hours)) + ' 小时' };
+    var remain = Math.ceil(hours / 24);
+    if (remain <= 1) return { key: 'danger', label: remain + ' 天' };
     if (remain <= 3) return { key: 'warn', remain: remain, label: remain + ' 天' };
     if (remain <= 7) return { key: 'safe', remain: remain, label: remain + ' 天' };
     return { key: 'later', remain: remain, label: remain + ' 天' };
@@ -316,7 +393,7 @@
       var div = document.createElement('div');
       div.className = 'archive-item';
       div.innerHTML = '<span>' + emojiOf(item.name) + '</span>' +
-        '<span class="n">' + escapeHtml(item.name) + ' · ' + item.days + ' 天</span>' +
+        '<span class="n">' + escapeHtml(item.name) + '</span>' +
         '<button class="btn">放回冰箱</button>';
       div.querySelector('button').onclick = function () {
         item.archived = false; item.archivedAt = null; save(); render();
@@ -325,10 +402,20 @@
     });
   }
 
+  function archiveItem(item) {
+    item.archived = true;
+    item.archivedAt = Date.now();
+    item.updatedAt = Date.now();
+    save();
+    render();
+    toast('已移出冰箱：' + item.name);
+  }
+
   function makeCard(item, lv) {
     var card = document.createElement('div');
     card.className = 'food-card';
-    var swipeBg = document.createElement('div');
+    var swipeBg = document.createElement('button');
+    swipeBg.type = 'button';
     swipeBg.className = 'swipe-bg';
     swipeBg.textContent = '移出冰箱';
     var content = document.createElement('div');
@@ -338,38 +425,39 @@
     content.innerHTML =
       '<span class="food-emoji">' + emojiOf(item.name) + '</span>' +
       '<span class="food-info"><span class="food-name">' + escapeHtml(item.name) + '</span>' +
-      '<span class="food-meta">' + dateStr + ' · 保质期 ' + item.days + ' 天</span></span>' +
+      '<span class="food-meta">' + dateStr + '</span></span>' +
       '<span class="days-badge ' + lv.key + '">' + lv.label + '</span>';
     card.appendChild(swipeBg);
     card.appendChild(content);
 
-    // 左滑归档
-    var startX = null, moved = false;
+    // 红色按钮：点了才真的移出（第二道确认）
+    swipeBg.addEventListener('click', function (e) {
+      e.stopPropagation();
+      archiveItem(item);
+    });
+
+    // 左滑只负责露出按钮，松手不执行任何操作
+    var startX = null;
     content.addEventListener('touchstart', function (e) {
-      startX = e.touches[0].clientX; moved = false;
+      startX = e.touches[0].clientX;
     }, { passive: true });
     content.addEventListener('touchmove', function (e) {
       if (startX === null) return;
       var dx = e.touches[0].clientX - startX;
-      if (dx < -30) { card.classList.add('swiped'); moved = true; }
-      if (dx > 10) { card.classList.remove('swiped'); }
-    }, { passive: true });
-    content.addEventListener('touchend', function () {
-      if (moved) {
-        item.archived = true; item.archivedAt = Date.now(); save(); render();
-        toast('已移出冰箱：' + item.name);
-      }
-      startX = null;
-    });
-    // 点击也能归档（方便桌面调试）
-    content.addEventListener('click', function () {
-      if (card.classList.contains('swiped')) {
-        item.archived = true; item.archivedAt = Date.now(); save(); render();
-        toast('已移出冰箱：' + item.name);
-      } else {
+      if (dx < -25) {
+        // 同时只保留一张滑开的卡片，避免列表全散开
+        var open = document.querySelectorAll('.food-card.swiped');
+        for (var i = 0; i < open.length; i++) if (open[i] !== card) open[i].classList.remove('swiped');
         card.classList.add('swiped');
-        setTimeout(function () { card.classList.remove('swiped'); }, 1500);
       }
+      if (dx > 15) card.classList.remove('swiped');
+    }, { passive: true });
+    content.addEventListener('touchend', function () { startX = null; });
+    content.addEventListener('touchcancel', function () { startX = null; });
+
+    // 点卡片本体 = 收回，不做任何删除
+    content.addEventListener('click', function () {
+      if (card.classList.contains('swiped')) card.classList.remove('swiped');
     });
     return card;
   }
@@ -875,6 +963,11 @@
 
   /* ---------- 事件 ---------- */
   $('voiceBtn').addEventListener('click', startVoice);
+  var hintBtn = $('hintBtn');
+  if (hintBtn) hintBtn.addEventListener('click', function () {
+    var hb = $('hintBox');
+    if (hb) hb.hidden = !hb.hidden;
+  });
   $('manualBtn').addEventListener('click', function () {
     var v = $('manualInput').value.trim();
     if (v) { addItem(v); $('manualInput').value = ''; }

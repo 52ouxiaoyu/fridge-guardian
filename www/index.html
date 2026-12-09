@@ -18,7 +18,7 @@
   </div>
   <div class="header-stat">
     <span id="headerStat">0 样食物在冰箱</span>
-    <span class="version-badge" id="versionBadge">v1.6</span>
+    <span class="version-badge" id="versionBadge">v1.7</span>
     <button id="asrOpen" class="gear-btn" aria-label="语音设置">设置</button>
   </div>
 </header>
@@ -30,7 +30,13 @@
 
 <main>
   <section class="voice-card">
-    <div class="voice-title">放进冰箱的食物，说一句话就记好</div>
+    <div class="voice-head">
+      <span class="voice-title">说一句，记一样</span>
+      <button id="hintBtn" class="hint-btn" aria-label="用法示例">i</button>
+    </div>
+    <div id="hintBox" class="hint-box" hidden>
+      <b>酸奶 3天</b> · <b>西瓜 半天</b> · <b>明早8点</b>
+    </div>
     <button id="voiceBtn" class="voice-btn">
       <span class="mic-icon" aria-hidden="true"><span class="mic-head"></span><span class="mic-body"></span></span>
       <span class="voice-btn-text">点击录入</span>
@@ -40,10 +46,9 @@
       <span id="voiceListeningText">正在听…… 说完自动识别</span>
     </div>
     <div class="manual-row">
-      <input id="manualInput" type="text" placeholder="也可以打字：酸奶 七天" autocomplete="off">
+      <input id="manualInput" type="text" placeholder="或打字" autocomplete="off">
       <button id="manualBtn" class="manual-btn">加入</button>
     </div>
-    <p class="tip" id="parseTip">支持"酸奶 7天""臭豆腐 一年""到12月20日"等说法</p>
   </section>
 
   <section class="summary">
@@ -53,27 +58,26 @@
   </section>
 
   <section id="groupDanger" class="group">
-    <h2 class="group-title danger"><span class="bar"></span>今天必须吃 <small>再不吃就过期啦</small></h2>
+    <h2 class="group-title danger"><span class="bar"></span>今天必须吃 </h2>
     <div class="card-list" data-level="danger"></div>
   </section>
   <section id="groupWarn" class="group">
-    <h2 class="group-title warn"><span class="bar"></span>3 天内 <small>快安排上餐桌</small></h2>
+    <h2 class="group-title warn"><span class="bar"></span>3 天内 </h2>
     <div class="card-list" data-level="warn"></div>
   </section>
   <section id="groupSafe" class="group">
-    <h2 class="group-title safe"><span class="bar"></span>一周内 <small>还新鲜，别着急</small></h2>
+    <h2 class="group-title safe"><span class="bar"></span>一周内 </h2>
     <div class="card-list" data-level="safe"></div>
   </section>
   <section id="groupLater" class="group">
-    <h2 class="group-title later"><span class="bar"></span>一周以后 <small>慢慢吃</small></h2>
+    <h2 class="group-title later"><span class="bar"></span>一周以后 </h2>
     <div class="card-list" data-level="later"></div>
   </section>
 
   <div id="emptyState" class="empty-state" hidden>
     <img class="empty-emoji" src="logo.png" alt="冰箱鲜管家">
     <p>冰箱还是空的</p>
-    <span>说一句话，把第一样食物放进来吧</span>
-  </div>
+      </div>
 
   <section class="archive-section">
     <button id="archiveToggle" class="archive-toggle">已移出冰箱 <span id="archiveCount">0</span> ▾</button>
