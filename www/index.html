@@ -16,7 +16,11 @@
       <p class="slogan">一个小问号 · AI 搭把手 · 一个真答案</p>
     </div>
   </div>
-  <div class="header-stat" id="headerStat">0 样食物在冰箱</div>
+  <div class="header-stat">
+    <span id="headerStat">0 样食物在冰箱</span>
+    <span class="version-badge" id="versionBadge">v1.3</span>
+    <button id="asrOpen" class="gear-btn" aria-label="语音设置">设置</button>
+  </div>
 </header>
 
 <main>
@@ -26,14 +30,15 @@
       <span class="mic-icon" aria-hidden="true"><span class="mic-head"></span><span class="mic-body"></span></span>
       <span class="voice-btn-text">点击录入</span>
     </button>
-    <div id="listeningHint" class="listening-hint" hidden>
-      <span class="pulse"></span> 正在听…… 说完再点一下按钮
+    <div id="voiceListening" class="voice-listening" hidden>
+      <span class="pulse"></span>
+      <span id="voiceListeningText">正在听…… 说完自动识别</span>
     </div>
     <div class="manual-row">
       <input id="manualInput" type="text" placeholder="也可以打字：酸奶 七天" autocomplete="off">
       <button id="manualBtn" class="manual-btn">加入</button>
     </div>
-    <p class="tip" id="parseTip">支持"酸奶 7天""剩菜 三天""到12月20日"等说法</p>
+    <p class="tip" id="parseTip">支持"酸奶 7天""臭豆腐 一年""到12月20日"等说法</p>
   </section>
 
   <section class="summary">
@@ -66,12 +71,32 @@
   </div>
 
   <section class="archive-section">
-    <button id="archiveToggle" class="archive-toggle">已归档 <span id="archiveCount">0</span> ▾</button>
+    <button id="archiveToggle" class="archive-toggle">已移出冰箱 <span id="archiveCount">0</span> ▾</button>
     <div id="archiveList" class="archive-list" hidden></div>
   </section>
 </main>
 
 <div id="toast" class="toast" hidden></div>
+
+<div id="asrPanel" class="sheet" hidden>
+  <div class="sheet-mask"></div>
+  <div class="sheet-card">
+    <h3>语音识别设置</h3>
+    <p class="sheet-desc">填一次就好，之后一直有效。<br>密钥在「百度智能云 → 语音技术」创建应用后获得。</p>
+    <label class="field">
+      <span>API Key</span>
+      <input id="asrAk" type="text" autocomplete="off" placeholder="应用列表里的 API Key">
+    </label>
+    <label class="field">
+      <span>Secret Key</span>
+      <input id="asrSk" type="text" autocomplete="off" placeholder="应用列表里的 Secret Key">
+    </label>
+    <div class="sheet-actions">
+      <button id="asrCancel" class="btn-ghost">取消</button>
+      <button id="asrSave" class="btn-primary">保存</button>
+    </div>
+  </div>
+</div>
 
 <script src="js/app.js"></script>
 </body>
