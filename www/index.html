@@ -18,7 +18,7 @@
   </div>
   <div class="header-stat">
     <span id="headerStat">0 样食物在冰箱</span>
-    <span class="version-badge" id="versionBadge">v1.5</span>
+    <span class="version-badge" id="versionBadge">v1.6</span>
     <button id="asrOpen" class="gear-btn" aria-label="语音设置">设置</button>
   </div>
 </header>
@@ -87,7 +87,7 @@
   <div class="sheet-mask"></div>
   <div class="sheet-card">
     <h3>语音识别设置</h3>
-    <p class="sheet-desc">填一次就好，之后一直有效。<br>密钥在「百度智能云 → 语音技术」创建应用后获得。</p>
+    <p class="sheet-desc" id="asrDesc">本机已内置语音密钥，点「点击录入」直接就能说话，这里不用填。<br>只有想换成你自己的账号时，才需要填下面两项。</p>
     <label class="field">
       <span>API Key</span>
       <input id="asrAk" type="text" autocomplete="off" placeholder="应用列表里的 API Key">
@@ -97,7 +97,7 @@
       <input id="asrSk" type="text" autocomplete="off" placeholder="应用列表里的 Secret Key">
     </label>
     <div class="sheet-actions">
-      <button id="asrCancel" class="btn-ghost">取消</button>
+      <button id="asrCancel" class="btn-ghost">关闭</button>
       <button id="asrSave" class="btn-primary">保存</button>
     </div>
   </div>
@@ -167,6 +167,7 @@
 
 <script src="js/vendor/cloud-sdk.js"></script>
 <script src="js/cloud.js"></script>
+<script src="js/asr-key.js" onerror="void 0"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -593,7 +593,19 @@
   var TOKEN_KEY = 'fridge_asr_token_v1';
 
   function getAsrConfig() {
-    try { return JSON.parse(localStorage.getItem(ASR_KEY) || '{}') || {}; } catch (e) { return {}; }
+    var local = {};
+    try { local = JSON.parse(localStorage.getItem(ASR_KEY) || '{}') || {}; } catch (e) { local = {}; }
+
+    // 1) 手填过且与内置不同 → 以手填为准（换密钥时不必改代码）
+    var builtin = (window.FG_ASR_KEY && window.FG_ASR_KEY.ak && window.FG_ASR_KEY.sk)
+      ? window.FG_ASR_KEY : null;
+    if (local.ak && local.sk && (!builtin || local.ak !== builtin.ak)) return local;
+
+    // 2) 走内置密钥（随 APK 打包，用户无需填写）
+    if (builtin) return { ak: builtin.ak, sk: builtin.sk, builtin: true };
+
+    // 3) 都没有 → 让用户填
+    return local;
   }
   function setAsrConfig(cfg) {
     try { localStorage.setItem(ASR_KEY, JSON.stringify(cfg)); } catch (e) {}
@@ -607,8 +619,15 @@
     var p = $('asrPanel');
     if (!p) return;
     var cfg = getAsrConfig();
-    $('asrAk').value = cfg.ak || '';
-    $('asrSk').value = cfg.sk || '';
+    // 内置密钥不在界面上显示明文，输入框留空即为「使用内置」
+    $('asrAk').value = cfg.builtin ? '' : (cfg.ak || '');
+    $('asrSk').value = cfg.builtin ? '' : (cfg.sk || '');
+    var d = $('asrDesc');
+    if (d) {
+      d.innerHTML = cfg.builtin
+        ? '本机已内置语音密钥，点「点击录入」直接就能说话，这里不用填。<br>只有想换成你自己的百度账号时，才需要填下面两项。'
+        : '还没有可用密钥，请填下面两项。<br>密钥在「百度智能云 → 语音技术」创建应用后获得。';
+    }
     p.hidden = false;
   }
   function closeAsrPanel() {

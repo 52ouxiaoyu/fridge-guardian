@@ -19,3 +19,7 @@ android/app/src/main/assets/public/
 # 临时文件
 *.log
 *.tmp
+
+# 本机私有密钥（含百度语音账号，禁止提交）
+www/js/asr-key.js
+android/app/src/main/assets/public/js/asr-key.js
