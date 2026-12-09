@@ -494,6 +494,7 @@
   }
 
   function render() {
+    var keepY = window.scrollY;      // 重建列表时页面高度会短暂塌陷，滚动位置得自己守住
     renderFridgeBar();
     var scope = items.filter(function (i) { return i.fridgeId === db.active; });
     var active = scope.filter(function (i) { return !i.archived; });
@@ -558,36 +559,49 @@
 
     // 归档为空时把列表收起来，标题和「清空」都不显示数量
     var clearBtn = $('archiveClear');
-    if (clearBtn) {
-      var armed = armClear > 0;
-      clearBtn.hidden = archived.length === 0;
-      clearBtn.textContent = armed ? '真的清空？' : '清空';
-      clearBtn.classList.toggle('armed', armed);
-    }
+    if (clearBtn) clearBtn.hidden = archived.length === 0;
     if (!archived.length) {
       al.hidden = true;
       armDel = null; armClear = 0;
     }
+    paintArms();
+    if (keepY > 0 && Math.abs(window.scrollY - keepY) > 1) window.scrollTo(0, keepY);
   }
 
-  /* 归档区的两步确认：先点一次按钮变红，再点一次才真的删；4 秒没动手自动复位 */
+  /* 归档区的两步确认：先点一次按钮变红，再点一次才真的删；4 秒没动手自动复位。
+     复位只原地改按钮文字，不整表重渲染 —— 重渲染会让列表瞬间清空、页面高度塌陷，
+     滚动位置被带跑，用户第二次点就落到空处（真机踩过这个坑）。 */
   var armDel = null;      // 正在等第二次确认的食物 id
   var armClear = 0;       // 「清空」的确认时间戳，0 = 未激活
   var armTimer = null;
 
+  function paintArms() {
+    Array.prototype.forEach.call(document.querySelectorAll('.archive-item .btn.danger'), function (b) {
+      var on = !!armDel && b.dataset.id === armDel;
+      b.classList.toggle('armed', on);
+      b.textContent = on ? '确认删除' : '永久删除';
+    });
+    var c = $('archiveClear');
+    if (c) {
+      var armed = armClear > 0;
+      c.textContent = armed ? '真的清空？' : '清空';
+      c.classList.toggle('armed', armed);
+    }
+  }
   function resetArms() {
     armDel = null; armClear = 0;
     clearTimeout(armTimer); armTimer = null;
+    paintArms();
   }
   function armTimeout() {
     clearTimeout(armTimer);
-    armTimer = setTimeout(function () { resetArms(); render(); }, 4000);
+    armTimer = setTimeout(function () { resetArms(); }, 4000);
   }
   function armForDelete(id) {
     armClear = 0;
     armDel = id;
     armTimeout();
-    render();
+    paintArms();
   }
 
   function purgeItem(item) {
@@ -1361,7 +1375,7 @@
     if (!armClear) {
       armDel = null; armClear = Date.now();
       armTimeout();
-      render();
+      paintArms();
       return;
     }
     clearArchived();
