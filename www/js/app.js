@@ -322,6 +322,23 @@
     if (d.toDateString() === t.toDateString()) return '明天 ' + hh;
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hh;
   }
+
+  // 「已移出冰箱」列表用：今天 / 昨天 / 几月几日，带时:分，方便区分同名食物
+  function fmtArchivedAt(ts) {
+    if (!ts) return '移出时间不详';
+    var d = new Date(ts), n = new Date();
+    var hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    function sameDay(a, b) {
+      return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()
+        && a.getDate() === b.getDate();
+    }
+    if (sameDay(d, n)) return '今天 ' + hh + ' 移出';
+    if (sameDay(d, new Date(n.getTime() - 86400000))) return '昨天 ' + hh + ' 移出';
+    if (d.getFullYear() === n.getFullYear()) {
+      return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hh + ' 移出';
+    }
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hh + ' 移出';
+  }
   function levelOf(item) {
     var ms = item.expireAt - Date.now();
     if (ms <= 0) return { key: 'danger', label: '已过期' };
@@ -481,15 +498,21 @@
     $('emptyState').hidden = active.length > 0;
     renderSettingsInfo();
 
-    var archived = scope.filter(function (i) { return i.archived; });
+    // 按移出时间从近到远排，最近移出的在最上面
+    var archived = scope.filter(function (i) { return i.archived; }).sort(function (a, b) {
+      return (b.archivedAt || b.updatedAt || 0) - (a.archivedAt || a.updatedAt || 0);
+    });
     $('archiveCount').textContent = archived.length;
     var al = $('archiveList');
     al.innerHTML = '';
-    archived.slice().reverse().forEach(function (item) {
+    archived.forEach(function (item) {
       var div = document.createElement('div');
       div.className = 'archive-item';
-      div.innerHTML = '<span>' + emojiOf(item.name) + '</span>' +
-        '<span class="n">' + escapeHtml(item.name) + '</span>' +
+      // 同名食物常有多个，显示移出日期 + 时间才能区分
+      var when = item.archivedAt || item.updatedAt || item.addedAt;
+      div.innerHTML = '<span class="arc-emoji">' + emojiOf(item.name) + '</span>' +
+        '<span class="arc-main"><span class="n">' + escapeHtml(item.name) + '</span>' +
+        '<span class="arc-meta">' + fmtArchivedAt(when) + '</span></span>' +
         '<button class="btn">放回冰箱</button>';
       div.querySelector('button').onclick = function () {
         item.archived = false; item.archivedAt = null; save(); render();
