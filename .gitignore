@@ -1,6 +1,5 @@
-# 依赖
+# 依赖（package-lock.json 需要入库，保证多台电脑依赖版本一致）
 node_modules/
-package-lock.json
 
 # Android 构建产物
 android/.gradle/
