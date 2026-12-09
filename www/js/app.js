@@ -1271,11 +1271,6 @@
     renderFridgeEdit();
     openSheet('fridgePanel');
   });
-  var fridgeManage = $('fridgeManage');
-  if (fridgeManage) fridgeManage.addEventListener('click', function () {
-    renderFridgeEdit();
-    openSheet('fridgePanel');
-  });
   var fridgeClose = $('fridgeClose');
   if (fridgeClose) fridgeClose.addEventListener('click', function () { closeSheet('fridgePanel'); });
 

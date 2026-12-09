@@ -182,8 +182,6 @@ main{padding:14px 14px 0}
   min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;padding:0 4px}
 .fridge-chip.on{border-color:var(--green);background:var(--green-soft);color:var(--green)}
 .fridge-chip.on i{background:var(--green)}
-.fridge-manage{flex:none;border:1px solid var(--line);background:#fff;color:var(--sub);
-  font-size:12px;padding:6px 10px;border-radius:10px;cursor:pointer}
 
 /* ---------- 冰箱管理面板 ---------- */
 .fridge-edit-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;
