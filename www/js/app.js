@@ -221,7 +221,21 @@
   var nativeSR = null;          // Capacitor 原生插件
   var webRec = null;            // 浏览器兜底
   var listenersReady = false;   // 事件监听是否已注册（只注册一次）
+  var startPromise = null;      // native start() 的 Promise，stop 后 resolve 带回 matches
   var WebSpeech = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  // 从 startPromise 里等待识别结果（带超时）
+  async function waitStartResult(timeoutMs) {
+    if (!startPromise) return '';
+    try {
+      var res = await Promise.race([
+        startPromise,
+        new Promise(function (r) { setTimeout(function(){ r(null); }, timeoutMs); })
+      ]);
+      if (res && res.matches && res.matches.length) return res.matches[0];
+    } catch (e) {}
+    return '';
+  }
 
   function getNativeSR() {
     try {
@@ -259,6 +273,7 @@
   async function ensureListeners() {
     if (listenersReady || !nativeSR) return;
     try {
+      // 部分机型会推送中间结果，能推送就实时显示
       await nativeSR.addListener('partialResults', function (data) {
         if (data && data.matches && data.matches.length) {
           var t = data.matches[0];
@@ -285,12 +300,17 @@
       setListeningUI(false);
       try {
         if (nativeSR) {
+          // stop 会触发系统回调，start 的 Promise resolve 带回 matches
           await nativeSR.stop();
-          // 等最终结果进来（最多 2.5 秒）
-          for (var i = 0; i < 25 && !lastHeard; i++) {
-            await new Promise(function (r) { setTimeout(r, 100); });
+          var heard = await waitStartResult(3000);
+          if (!heard) {
+            // 再补一段事件监听兜底
+            for (var i = 0; i < 15 && !lastHeard; i++) {
+              await new Promise(function (r) { setTimeout(r, 100); });
+            }
+            heard = lastHeard;
           }
-          fillInput(lastHeard);
+          fillInput(heard);
         } else if (webRec) {
           webRec.stop();
         }
@@ -312,7 +332,13 @@
           return;
         }
         await ensureListeners();
-        await nativeSR.start({ language: 'zh-CN', partialResults: true, popup: false, maxResults: 2 });
+        // 关键：partialResults:false —— 结果由 start() 的 Promise 在 stop 后带回
+        startPromise = nativeSR.start({ language: 'zh-CN', partialResults: false, popup: false, maxResults: 3 });
+        // 挂一个兜底：如果系统自己结束了识别（没点第二次），也要把结果填进去
+        startPromise.then(function (res) {
+          var t = res && res.matches && res.matches.length ? res.matches[0] : '';
+          if (t && isListening) { setListeningUI(false); fillInput(t); }
+        }).catch(function(){});
       } catch (e) {
         setListeningUI(false);
         toast('语音启动失败：' + (e && e.message ? e.message : '未知原因'));
