@@ -97,13 +97,13 @@
         <i class="menu-hint" id="menuFridgeHint">1 个冰箱 · 0 样</i>
       </button>
       <button class="menu-row" id="menuShare">
-        <span class="menu-label">家人共享</span><i class="menu-hint">一起管冰箱</i>
+        <span class="menu-label">共享冰箱</span><i class="menu-hint">家人同事分开管</i>
       </button>
       <button class="menu-row" id="menuNotify">
         <span class="menu-label">过期提醒测试</span><i class="menu-hint">点一下发通知</i>
       </button>
     </div>
-    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.15</span></p>
+    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.16</span></p>
   </div>
 </div>
 
@@ -155,7 +155,7 @@
       <button id="addFridgeBtn" class="mini-primary">新建</button>
     </div>
     <div class="sheet-actions">
-      <button id="openShareBtn" class="btn-ghost">家人共享</button>
+      <button id="openShareBtn" class="btn-ghost">共享冰箱</button>
       <button id="fridgeClose" class="btn-primary">完成</button>
     </div>
   </div>
@@ -164,10 +164,20 @@
 <div id="sharePanel" class="sheet" hidden>
   <div class="sheet-mask"></div>
   <div class="sheet-card">
-    <h3>家人一起管冰箱</h3>
+    <h3>共享冰箱</h3>
+    <p class="sheet-desc">每台冰箱有自己的 8 位码。把码发给家人或同事，对方加入后只共享这一台冰箱。</p>
+    <div id="fridgeShareList" class="share-list"></div>
+    <label class="field" style="margin-top:14px">
+      <span>加入别人共享的冰箱</span>
+      <input id="joinFridgeCodeInput" type="text" maxlength="8" autocomplete="off"
+             autocapitalize="characters" placeholder="输入 8 位冰箱码">
+    </label>
+    <button id="joinFridgeBtn" class="btn-primary wide">加入共享冰箱</button>
 
+    <div class="sheet-divider"></div>
+    <p class="sheet-desc">旧版家庭组（兼容老数据，新用法请走上面的冰箱码）</p>
     <div id="cloudJoined" hidden>
-      <p class="sheet-desc">已加入家庭组。你放进冰箱的东西，家人打开 APP 就能看到。</p>
+      <p class="sheet-desc">已加入旧家庭组。</p>
       <div class="cloud-code-row">
         <span>组码</span><b id="cloudCodeText">--------</b>
       </div>
@@ -177,31 +187,29 @@
     </div>
 
     <div id="cloudJoin">
-      <p class="sheet-desc">和家人用同一个组码，冰箱清单自动同步，不用注册账号。</p>
-      <button id="createGroupBtn" class="btn-primary wide">创建家庭组</button>
+      <button id="createGroupBtn" class="btn-ghost wide">创建旧家庭组</button>
       <div class="or-line"><span>或者</span></div>
       <label class="field">
-        <span>输入家人给的组码</span>
+        <span>输入旧家庭组码</span>
         <input id="joinCodeInput" type="text" maxlength="8" autocomplete="off"
-               autocapitalize="characters" placeholder="8 位组码，例如 K7M3PQRS">
+               autocapitalize="characters" placeholder="8 位组码">
       </label>
       <button id="joinGroupBtn" class="btn-ghost wide">加入</button>
     </div>
 
     <div class="sheet-divider"></div>
-
-    <p class="sheet-desc">生成 8 位同步码发给家人（需联网），对方粘贴合并即可。旧版长码依然可以粘贴合并。</p>
-    <button id="genCodeBtn" class="btn-ghost wide">生成 8 位同步码</button>
+    <p class="sheet-desc">整份清单备份码（可选）：一次性把全部冰箱合并到另一台手机。</p>
+    <button id="genCodeBtn" class="btn-ghost wide">生成整份清单码</button>
     <textarea id="syncOut" class="code-area" rows="3" readonly placeholder="生成后显示 8 位码"></textarea>
-    <button id="copyCodeBtn" class="btn-ghost wide">复制同步码</button>
+    <button id="copyCodeBtn" class="btn-ghost wide">复制整份清单码</button>
 
     <label class="field" style="margin-top:14px">
-      <span>粘贴家人的同步码</span>
+      <span>粘贴整份清单码</span>
       <textarea id="syncIn" class="code-area" rows="3" placeholder="8 位码，或旧版长码"></textarea>
     </label>
     <div class="sheet-actions">
       <button id="shareClose" class="btn-ghost">关闭</button>
-      <button id="mergeCodeBtn" class="btn-primary">合并到我的冰箱</button>
+      <button id="mergeCodeBtn" class="btn-primary">合并整份清单</button>
     </div>
   </div>
 </div>

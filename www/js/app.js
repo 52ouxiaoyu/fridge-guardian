@@ -30,6 +30,30 @@
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
+  /* 每个冰箱出生就带一个固定 8 位码，这个码就是以后分享给别人用的凭证 */
+  function fridgeCode(taken) {
+    var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for (var n = 0; n < 20; n++) {
+      var out = '';
+      for (var i = 0; i < 8; i++) {
+        out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+      }
+      if (!taken || taken.indexOf(out) < 0) return out;
+    }
+    return out;
+  }
+  function normFridge(raw, taken) {
+    var code = String((raw && raw.code) || '').toUpperCase();
+    if (code.length !== 8 || taken.indexOf(code) >= 0) code = fridgeCode(taken);
+    taken.push(code);
+    return {
+      id: (raw && raw.id) || uid(),
+      name: String((raw && raw.name) || '冰箱'),
+      createdAt: (raw && raw.createdAt) || Date.now(),
+      code: code
+    };
+  }
+
   function normItem(raw, fallbackFridge) {
     var addedAt = raw && raw.addedAt ? raw.addedAt : Date.now();
     // days=0 是「今天就到期」，不能当成缺值补成 7 天
@@ -59,14 +83,16 @@
   }
 
   function makeDB() {
+    var main = normFridge({ id: FIRST_FRIDGE, name: '主冰箱' }, []);
     return {
       v: 2,
-      fridges: [{ id: FIRST_FRIDGE, name: '主冰箱', createdAt: Date.now() }],
+      fridges: [main],
       items: [],
       active: FIRST_FRIDGE,
       device: { id: uid(), name: '' },
       lastSync: 0,
-      deleted: []            // 永久删除的墓碑：[{id, at}]，防止同步时被家人手机又带回来
+      deleted: [],           // 永久删除的墓碑：[{id, at, fridgeId}]，防止同步时被对方又带回来
+      shares: [{ fridgeId: main.id, code: main.code, lastSync: 0 }]
     };
   }
 
@@ -78,12 +104,28 @@
         var d = JSON.parse(raw);
         if (d && d.fridges && d.fridges.length && d.items instanceof Array) {
           d.v = 2;
+          var taken = [];
+          d.fridges = d.fridges.map(function (f) { return normFridge(f, taken); });
           d.items = d.items.map(function (r) { return normItem(r, d.active || FIRST_FRIDGE); });
           if (!d.active || !d.fridges.some(function (f) { return f.id === d.active; })) {
             d.active = d.fridges[0].id;
           }
           if (!d.device) d.device = { id: uid(), name: '' };
           if (!(d.deleted instanceof Array)) d.deleted = [];
+          var hadShares = d.shares instanceof Array;
+          if (!hadShares) {
+            d.shares = d.fridges.map(function (f) {
+              return { fridgeId: f.id, code: f.code, lastSync: 0 };
+            });
+          } else {
+            d.shares = d.shares.filter(function (s) {
+              return s && s.code && d.fridges.some(function (f) { return f.id === s.fridgeId; });
+            });
+            d.shares.forEach(function (s) {
+              var f = d.fridges.filter(function (x) { return x.id === s.fridgeId; })[0];
+              if (f) s.code = f.code;
+            });
+          }
           return d;
         }
       }
@@ -114,10 +156,10 @@
     for (var k = 0; k < t.length; k++) if (t[k].id === id) return t[k];
     return null;
   }
-  function markDeleted(id) {
+  function markDeleted(id, fridgeId) {
     if (!(db.deleted instanceof Array)) db.deleted = [];
     if (tombOf(id)) return;
-    db.deleted.push({ id: id, at: Date.now() });
+    db.deleted.push({ id: id, at: Date.now(), fridgeId: fridgeId || null });
     if (db.deleted.length > TOMB_MAX) db.deleted = db.deleted.slice(-TOMB_MAX);
   }
 
@@ -158,8 +200,16 @@
       if (!res || !res.json) return;
       var d = JSON.parse(res.json);
       if (!d || !d.fridges || !d.items || !d.items.length) return;
+      var taken = [];
+      d.fridges = d.fridges.map(function (f) { return normFridge(f, taken); });
       d.items = d.items.map(function (r) { return normItem(r, d.active || FIRST_FRIDGE); });
       if (!d.device) d.device = { id: uid(), name: '' };
+      if (!(d.deleted instanceof Array)) d.deleted = [];
+      if (!(d.shares instanceof Array)) {
+        d.shares = d.fridges.map(function (f) {
+          return { fridgeId: f.id, code: f.code, lastSync: 0 };
+        });
+      }
       db = d;
       items = d.items;
       persist();
@@ -540,6 +590,7 @@
     $('cntSafe').textContent = groups.safe.length;
     $('emptyState').hidden = active.length > 0;
     renderSettingsInfo();
+    renderShareList();
 
     // 按移出时间从近到远排，最近移出的在最上面
     var archived = scope.filter(function (i) { return i.archived; }).sort(function (a, b) {
@@ -632,7 +683,7 @@
     for (var k = items.length - 1; k >= 0; k--) {
       if (items[k].id === item.id) items.splice(k, 1);
     }
-    markDeleted(item.id);
+    markDeleted(item.id, item.fridgeId);
     save();
     render();
     toast('已永久删除：' + item.name);
@@ -642,7 +693,7 @@
     var n = 0;
     for (var k = items.length - 1; k >= 0; k--) {
       if (items[k].fridgeId === db.active && items[k].archived) {
-        markDeleted(items[k].id);
+        markDeleted(items[k].id, items[k].fridgeId);
         items.splice(k, 1);
         n++;
       }
@@ -742,6 +793,8 @@
     db.fridges.forEach(function (f) {
       var row = document.createElement('div');
       row.className = 'fridge-edit-row';
+      var main = document.createElement('div');
+      main.className = 'fridge-edit-main';
 
       var inp = document.createElement('input');
       inp.type = 'text';
@@ -769,6 +822,7 @@
         if (db.fridges.length <= 1) { toast('至少要留一个冰箱'); return; }
         if (cnt > 0) { toast('「' + f.name + '」里还有 ' + cnt + ' 样，先移出再删'); return; }
         db.fridges = db.fridges.filter(function (x) { return x.id !== f.id; });
+        db.shares = (db.shares || []).filter(function (s) { return s.fridgeId !== f.id; });
         // 这个冰箱里已移出的旧记录一起清掉，否则数据会挂在已经不存在的冰箱上
         var kept = (db.items || items).filter(function (x) { return x.fridgeId !== f.id; });
         db.items = items = kept;
@@ -777,13 +831,25 @@
         toast('已删除冰箱：' + f.name);
       });
 
-      row.appendChild(inp);
+      main.appendChild(inp);
+      var codeRow = document.createElement('span');
+      codeRow.className = 'fridge-edit-code';
+      codeRow.textContent = '共享码 ' + (f.code || '--------') + (shareOf(f.id) ? '' : ' · 未发布');
+      main.appendChild(codeRow);
+
+      var shareBtn = document.createElement('button');
+      shareBtn.className = 'mini-share';
+      shareBtn.textContent = shareOf(f.id) ? '复制码' : '共享';
+      shareBtn.addEventListener('click', function () { publishFridge(f.id); });
+
+      row.appendChild(main);
       if (cnt > 0) {
         var badge = document.createElement('span');
         badge.className = 'fridge-edit-cnt';
         badge.textContent = cnt;
         row.appendChild(badge);
       }
+      row.appendChild(shareBtn);
       row.appendChild(del);
       box.appendChild(row);
     });
@@ -794,15 +860,161 @@
     var v = (inp.value || '').trim();
     if (!v) { toast('先给新冰箱起个名字'); return; }
     if (db.fridges.some(function (f) { return f.name === v; })) { toast('已经有同名冰箱了'); return; }
-    var f = { id: uid(), name: v, createdAt: Date.now() };
+    var taken = db.fridges.map(function (x) { return x.code; });
+    var f = normFridge({ name: v }, taken);
     db.fridges.push(f);
     db.active = f.id;
+    if (!db.shares) db.shares = [];
+    db.shares.push({ fridgeId: f.id, code: f.code, lastSync: 0 });
     inp.value = '';
     persist(); renderFridgeEdit(); render();
-    toast('已新建冰箱：' + v);
+    toast('已新建冰箱：' + v + ' · 码 ' + f.code);
   }
 
-  /* ---------- 家人共享：同步码 ---------- */
+  /* ---------- 冰箱级共享：每冰箱一个固定码 ---------- */
+  function fridgeById(id) {
+    for (var i = 0; i < db.fridges.length; i++) if (db.fridges[i].id === id) return db.fridges[i];
+    return null;
+  }
+  function shareOf(id) {
+    var list = db.shares || [];
+    for (var i = 0; i < list.length; i++) if (list[i].fridgeId === id) return list[i];
+    return null;
+  }
+
+  function copyText(text, okMsg) {
+    if (!text) { toast('还没有可复制的码'); return; }
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    if (ok) { toast(okMsg || '已复制'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg || '已复制'); })
+        .catch(function () { toast('长按码手动复制'); });
+    } else {
+      toast('长按码手动复制');
+    }
+  }
+
+  async function publishFridge(id) {
+    var f = fridgeById(id);
+    if (!f) return;
+    var existing = shareOf(id);
+    if (existing && existing.lastSync) {
+      copyText(f.code, '码 ' + f.code + ' 已复制，发给对方就行'); return;
+    }
+    if (!navigator.onLine) { toast('首次发布冰箱需要联网'); return; }
+    if (!window.FGCloud || typeof window.FGCloud.publishFridge !== 'function') {
+      toast('同步模块没加载'); return;
+    }
+    toast('正在发布……');
+    try {
+      await window.FGCloud.publishFridge(id, f.code, buildPayload(id));
+      renderFridgeEdit(); renderShareList();
+      copyText(f.code, '码 ' + f.code + ' 已复制，发给对方就行');
+    } catch (e) {
+      toast('发布失败：' + ((e && e.message) || '网络问题'));
+    }
+  }
+
+  async function joinFridge() {
+    var inp = $('joinFridgeCodeInput');
+    var code = ((inp && inp.value) || '').replace(/\s/g, '').toUpperCase();
+    if (code.length !== 8) { toast('冰箱码是 8 位，检查一下'); return; }
+    if (!navigator.onLine) { toast('加入共享冰箱需要联网'); return; }
+    if (!window.FGCloud || typeof window.FGCloud.joinFridge !== 'function') {
+      toast('同步模块没加载'); return;
+    }
+    toast('正在加入……');
+    try {
+      var r = await window.FGCloud.joinFridge(code);
+      if (!r || !r.ok) throw new Error((r && r.message) || '码不对或网络问题');
+      inp.value = '';
+      render(); renderFridgeEdit();
+      toast('已加入「' + (r.fridgeName || '共享冰箱') + '」');
+    } catch (e) {
+      toast('加入失败：' + ((e && e.message) || '网络问题'));
+    }
+  }
+
+  async function stopShare(id) {
+    if (!window.FGCloud || typeof window.FGCloud.stopShare !== 'function') return;
+    await window.FGCloud.stopShare(id);
+    renderShareList(); renderFridgeEdit();
+    toast('已暂停共享，原码失效');
+  }
+
+  async function syncShareNow(id) {
+    var s = shareOf(id);
+    if (!s || !window.FGCloud) return;
+    toast('正在同步……');
+    var r = await window.FGCloud.syncShare(s);
+    renderShareList();
+    toast(r && r.ok ? '同步完成' : ('同步失败：' + ((r && r.message) || '网络问题')));
+  }
+
+  var armStop = null;
+  var armStopTimer = null;
+  function renderShareList() {
+    var box = $('fridgeShareList');
+    if (!box) return;
+    box.innerHTML = '';
+    var list = db.shares || [];
+    if (!list.length) {
+      box.innerHTML = '<p class="share-empty">还没有共享冰箱。新建冰箱后会自动生成一个 8 位码。</p>';
+      return;
+    }
+    list.forEach(function (s) {
+      var f = fridgeById(s.fridgeId);
+      if (!f) return;
+      var row = document.createElement('div');
+      row.className = 'share-row';
+      var main = document.createElement('div');
+      main.className = 'share-main';
+      var st = window.FGCloud && window.FGCloud.shareStatus
+        ? window.FGCloud.shareStatus(s.code) : { text: '还没同步' };
+      main.innerHTML = '<b>' + escapeHtml(f.name) + '</b>' +
+        '<span class="share-code">' + escapeHtml(f.code) + '</span>' +
+        '<span class="share-state">' + escapeHtml(st.text || '还没同步') + '</span>';
+      var syncBtn = document.createElement('button');
+      syncBtn.className = 'mini-share';
+      syncBtn.textContent = '同步';
+      syncBtn.onclick = function () { syncShareNow(s.fridgeId); };
+      var stopBtn = document.createElement('button');
+      stopBtn.className = 'mini-danger';
+      stopBtn.textContent = armStop === s.fridgeId ? '确认暂停' : '暂停';
+      stopBtn.onclick = function () {
+        if (armStop !== s.fridgeId) {
+          armStop = s.fridgeId;
+          clearTimeout(armStopTimer);
+          armStopTimer = setTimeout(function () { armStop = null; renderShareList(); }, 4000);
+          renderShareList();
+          return;
+        }
+        armStop = null;
+        clearTimeout(armStopTimer);
+        stopShare(s.fridgeId);
+      };
+      var copyBtn = document.createElement('button');
+      copyBtn.className = 'mini-share';
+      copyBtn.textContent = '复制码';
+      copyBtn.onclick = function () { copyText(f.code, '码 ' + f.code + ' 已复制'); };
+      row.appendChild(main);
+      row.appendChild(copyBtn);
+      row.appendChild(syncBtn);
+      row.appendChild(stopBtn);
+      box.appendChild(row);
+    });
+  }
+
+  /* ---------- 整份清单同步码（旧版兼容，可选） ---------- */
   function b64encode(str) {
     try {
       var bytes = new TextEncoder().encode(str);
@@ -824,18 +1036,23 @@
     }
   }
 
-  function buildPayload() {
+  /* 不传 fridgeId = 整份清单（旧版兼容）；传了就只打包这一台冰箱 */
+  function buildPayload(fridgeId) {
+    var fridges = fridgeId ? db.fridges.filter(function (f) { return f.id === fridgeId; }) : db.fridges;
+    var ids = fridges.map(function (f) { return f.id; });
     return {
       v: 2,
       d: (db.device && db.device.name) || '家人',
       t: Date.now(),
-      f: db.fridges.map(function (f) { return [f.id, f.name]; }),
-      i: items.map(function (i) {
+      f: fridges.map(function (f) { return [f.id, f.name, f.code]; }),
+      i: items.filter(function (i) { return ids.indexOf(i.fridgeId) >= 0; }).map(function (i) {
         return [i.id, i.fridgeId, i.name, i.days, i.addedAt,
                 i.archived ? 1 : 0, i.archivedAt || 0, i.updatedAt || i.addedAt];
       }),
-      x: (db.deleted instanceof Array ? db.deleted : []).map(function (d) {
-        return [d.id, d.at || 0];
+      x: (db.deleted instanceof Array ? db.deleted : []).filter(function (d) {
+        return !fridgeId || ids.indexOf(d.fridgeId) >= 0;
+      }).map(function (d) {
+        return [d.id, d.at || 0, d.fridgeId || ''];
       })
     };
   }
@@ -889,7 +1106,7 @@
     if (data.x instanceof Array) {
       data.x.forEach(function (row) {
         var did = String(row[0]);
-        markDeleted(did);
+        markDeleted(did, row[2] || data.fridge || null);
         for (var k = items.length - 1; k >= 0; k--) {
           if (items[k].id === did) { items.splice(k, 1); changes++; }
         }
@@ -899,11 +1116,20 @@
     data.f.forEach(function (row) {
       var id = String(row[0]);
       var name = String(row[1] || '共享冰箱');
+      var remoteCode = String(row[2] || '').toUpperCase();
       var hit = null;
       for (var k = 0; k < db.fridges.length; k++) if (db.fridges[k].id === id) hit = db.fridges[k];
       if (!hit) {
-        hit = { id: id, name: name, createdAt: Date.now() };
+        var taken = db.fridges.map(function (f) { return f.code; }).filter(Boolean);
+        var code = remoteCode.length === 8 && taken.indexOf(remoteCode) < 0
+          ? remoteCode : fridgeCode(taken);
+        hit = { id: id, name: name, createdAt: Date.now(), code: code };
         db.fridges.push(hit);
+        changes++;
+      } else if (remoteCode.length === 8 && remoteCode !== hit.code
+                 && !db.fridges.some(function (f) { return f !== hit && f.code === remoteCode; })) {
+        // 对方冰箱的固定码就是共享码，加入后以对方为准
+        hit.code = remoteCode;
         changes++;
       }
       map[id] = hit.id;
@@ -1325,6 +1551,7 @@
     var dn = $('deviceName');
     if (dn) dn.value = (db.device && db.device.name) || '';
     openSheet('sharePanel');
+    renderShareList();
     if (window.FGCloud && window.FGCloud.updateUI) window.FGCloud.updateUI();
   });
   var asrCancel = $('asrCancel');
@@ -1365,6 +1592,7 @@
     var dn = $('deviceName');
     if (dn) dn.value = (db.device && db.device.name) || '';
     openSheet('sharePanel');
+    renderShareList();
     if (window.FGCloud && window.FGCloud.updateUI) window.FGCloud.updateUI();
   });
 
@@ -1416,6 +1644,12 @@
   });
   var shareClose = $('shareClose');
   if (shareClose) shareClose.addEventListener('click', function () { closeSheet('sharePanel'); });
+  var joinFridgeBtn = $('joinFridgeBtn');
+  if (joinFridgeBtn) joinFridgeBtn.addEventListener('click', joinFridge);
+  var joinFridgeCodeInput = $('joinFridgeCodeInput');
+  if (joinFridgeCodeInput) joinFridgeCodeInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') joinFridge();
+  });
   var genCodeBtn = $('genCodeBtn');
   if (genCodeBtn) genCodeBtn.addEventListener('click', genCode);
   var copyCodeBtn = $('copyCodeBtn');
@@ -1459,6 +1693,7 @@
     persist: persist,
     render: render,
     renderFridgeEdit: renderFridgeEdit,
+    renderShareList: renderShareList,
     toast: toast,
     buildPayload: buildPayload,
     applyPayload: applyPayload,
@@ -1467,5 +1702,8 @@
 
   render();
   restoreFromNative();
-  if (window.FGCloud && window.FGCloud.updateUI) window.FGCloud.updateUI();
+  if (window.FGCloud) {
+    if (window.FGCloud.updateUI) window.FGCloud.updateUI();
+    if (window.FGCloud.syncAll && navigator.onLine) window.FGCloud.syncAll();
+  }
 })();
