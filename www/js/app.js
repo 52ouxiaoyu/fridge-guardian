@@ -6,12 +6,11 @@
   /* 结构 v2：多冰箱
    * db = {
    *   v: 2,
-   *   fridges: [{ id, name, createdAt }],
+   *   fridges: [{ id, name, createdAt, code }],  // code 是这台冰箱的固定 8 位共享码
    *   items:   [{ id, fridgeId, name, days, addedAt, expireAt, createdText,
    *               archived, archivedAt, updatedAt }],
    *   active:  当前正在看的冰箱 id,
-   *   device:  { id, name }        —— 共享时给对方看的称呼
-   *   lastSync: 上次合并同步码的时间
+   *   shares:  [{ fridgeId, code, lastSync }]     // 本机参与共享的冰箱
    * }
    * 旧版单冰箱数据（fridge_guardian_items_v1）会在启动时自动搬进「主冰箱」，
    * 旧 key 保留不删，万一迁移出错还能回退。
@@ -112,6 +111,7 @@
           }
           if (!d.device) d.device = { id: uid(), name: '' };
           if (!(d.deleted instanceof Array)) d.deleted = [];
+          if (d.cloud) delete d.cloud;   // 旧版共享状态不再使用
           var hadShares = d.shares instanceof Array;
           if (!hadShares) {
             d.shares = d.fridges.map(function (f) {
@@ -147,7 +147,7 @@
   /* 写 localStorage，并延时同步一份到原生侧（防升级/清数据丢失） */
   var nativeWriteTimer = null;
   /* 永久删除的墓碑：只记 id，不记内容。
-     存在的唯一理由：同步码/云端是「按 id 合并」，本地删掉的记录如果对方清单里还在，
+     存在的唯一理由：云端共享是「按 id 合并」，本地删掉的记录如果对方清单里还在，
      下次同步就会被重新加回来。有了墓碑，合并时直接跳过，删了就是真的删了。 */
   var TOMB_MAX = 300;
   function tombOf(id) {
@@ -205,6 +205,7 @@
       d.items = d.items.map(function (r) { return normItem(r, d.active || FIRST_FRIDGE); });
       if (!d.device) d.device = { id: uid(), name: '' };
       if (!(d.deleted instanceof Array)) d.deleted = [];
+      if (d.cloud) delete d.cloud;
       if (!(d.shares instanceof Array)) {
         d.shares = d.fridges.map(function (f) {
           return { fridgeId: f.id, code: f.code, lastSync: 0 };
@@ -1014,35 +1015,14 @@
     });
   }
 
-  /* ---------- 整份清单同步码（旧版兼容，可选） ---------- */
-  function b64encode(str) {
-    try {
-      var bytes = new TextEncoder().encode(str);
-      var bin = '';
-      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
-    } catch (e) {
-      return btoa(unescape(encodeURIComponent(str)));
-    }
-  }
-  function b64decode(b64) {
-    try {
-      var bin = atob(b64);
-      var bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder().decode(bytes);
-    } catch (e) {
-      return decodeURIComponent(escape(atob(b64)));
-    }
-  }
-
-  /* 不传 fridgeId = 整份清单（旧版兼容）；传了就只打包这一台冰箱 */
+  /* ---------- 冰箱级同步数据包 ---------- */
+  /* 只打包一台冰箱；没有传 id 时用当前正在看的冰箱 */
   function buildPayload(fridgeId) {
-    var fridges = fridgeId ? db.fridges.filter(function (f) { return f.id === fridgeId; }) : db.fridges;
+    var id = fridgeId || db.active;
+    var fridges = db.fridges.filter(function (f) { return f.id === id; });
     var ids = fridges.map(function (f) { return f.id; });
     return {
       v: 2,
-      d: (db.device && db.device.name) || '家人',
       t: Date.now(),
       f: fridges.map(function (f) { return [f.id, f.name, f.code]; }),
       i: items.filter(function (i) { return ids.indexOf(i.fridgeId) >= 0; }).map(function (i) {
@@ -1050,54 +1030,14 @@
                 i.archived ? 1 : 0, i.archivedAt || 0, i.updatedAt || i.addedAt];
       }),
       x: (db.deleted instanceof Array ? db.deleted : []).filter(function (d) {
-        return !fridgeId || ids.indexOf(d.fridgeId) >= 0;
+        return ids.indexOf(d.fridgeId) >= 0;
       }).map(function (d) {
         return [d.id, d.at || 0, d.fridgeId || ''];
       })
     };
   }
 
-  async function genCode() {
-    var nameInput = $('deviceName');
-    if (nameInput) {
-      var nm = (nameInput.value || '').trim();
-      if (nm) { db.device.name = nm; persist(); }
-    }
-    var out = $('syncOut');
-    out.classList.remove('short');
-    if (!window.FGCloud || typeof window.FGCloud.createShare !== 'function') {
-      toast('同步模块没加载，暂时生成不了 8 位码'); return;
-    }
-    if (!navigator.onLine) { out.value = ''; toast('生成 8 位码需要联网'); return; }
-    out.value = '正在生成…';
-    try {
-      var code = await window.FGCloud.createShare(buildPayload());
-      out.value = code;
-      out.classList.add('short');
-      toast('8 位同步码已生成，发给家人吧');
-    } catch (e) {
-      out.value = '';
-      toast('生成失败：' + ((e && e.message) || '网络问题'));
-    }
-  }
-
-  function copyCode() {
-    var ta = $('syncOut');
-    if (!ta.value) { toast('先生成同步码'); return; }
-    ta.select();
-    ta.setSelectionRange(0, ta.value.length);
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) {}
-    if (ok) { toast('已复制，去发给家人吧'); return; }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(ta.value).then(function () { toast('已复制'); })
-        .catch(function () { toast('长按上面的码手动复制'); });
-    } else {
-      toast('长按上面的码手动复制');
-    }
-  }
-
-  /* 把一份远端清单合并进来（同步码和云端共用），返回实际变更条数 */
+  /* 把一台远端冰箱的清单合并进来，返回实际变更条数 */
   function applyPayload(data) {
     if (!data || !data.f || !data.i) return 0;
     var changes = 0, map = {};
@@ -1168,37 +1108,6 @@
     });
 
     return changes;
-  }
-
-  async function mergeCode() {
-    var raw = ($('syncIn').value || '').replace(/\s/g, '');
-    if (!raw) { toast('先粘贴家人的同步码'); return; }
-    var data = null;
-    if (/^[A-Za-z0-9]{8}$/.test(raw)) {
-      // 新版：8 位码只是钥匙，清单存在云端；旧版长码继续按本地解析
-      if (!navigator.onLine) { toast('8 位码需要联网才能合并'); return; }
-      if (!window.FGCloud || typeof window.FGCloud.getShare !== 'function') {
-        toast('同步模块没加载，暂时合并不了 8 位码'); return;
-      }
-      toast('正在取回清单……');
-      try { data = await window.FGCloud.getShare(raw); }
-      catch (e) { toast('合并失败：' + ((e && e.message) || '网络问题')); return; }
-    } else {
-      try { data = JSON.parse(b64decode(raw)); }
-      catch (e) {
-        try { data = JSON.parse(raw); }
-        catch (e2) { toast('这串码不对，检查有没有复制完整'); return; }
-      }
-    }
-    if (!data || !data.f || !data.i) { toast('这串码不对'); return; }
-
-    var changes = applyPayload(data);
-    db.lastSync = Date.now();
-    persist();
-    render();
-    renderFridgeEdit();
-    $('syncIn').value = '';
-    toast(changes ? ('合并完成，更新 ' + changes + ' 项') : '对方的清单和你这边一样，不用合并');
   }
 
   /* ---------- 语音录入 ----------
@@ -1556,8 +1465,6 @@
   var menuShare = $('menuShare');
   if (menuShare) menuShare.addEventListener('click', function () {
     closeSheet('settingsPanel');
-    var dn = $('deviceName');
-    if (dn) dn.value = (db.device && db.device.name) || '';
     openSheet('sharePanel');
     renderShareList();
     if (window.FGCloud && window.FGCloud.updateUI) window.FGCloud.updateUI();
@@ -1597,59 +1504,11 @@
   var openShareBtn = $('openShareBtn');
   if (openShareBtn) openShareBtn.addEventListener('click', function () {
     closeSheet('fridgePanel');
-    var dn = $('deviceName');
-    if (dn) dn.value = (db.device && db.device.name) || '';
     openSheet('sharePanel');
     renderShareList();
     if (window.FGCloud && window.FGCloud.updateUI) window.FGCloud.updateUI();
   });
 
-  /* ---------- 云同步按钮 ---------- */
-  var createGroupBtn = $('createGroupBtn');
-  if (createGroupBtn) createGroupBtn.addEventListener('click', function () {
-    var api = window.FGCloud;
-    if (!api) { toast('同步模块没加载，先用下面的同步码'); return; }
-    if (!navigator.onLine) { toast('现在没网，创建不了家庭组'); return; }
-    toast('正在创建……');
-    api.create().then(function (r) {
-      if (r && r.ok) toast('家庭组已创建，把组码告诉家人');
-      else toast('创建失败：' + ((r && r.message) || '网络问题'));
-    });
-  });
-
-  var joinGroupBtn = $('joinGroupBtn');
-  if (joinGroupBtn) joinGroupBtn.addEventListener('click', function () {
-    var api = window.FGCloud;
-    if (!api) { toast('同步模块没加载，先用下面的同步码'); return; }
-    var code = ($('joinCodeInput').value || '').replace(/\s/g, '').toUpperCase();
-    if (code.length < 6) { toast('组码是 8 位，检查一下'); return; }
-    if (!navigator.onLine) { toast('现在没网，加入不了家庭组'); return; }
-    toast('正在加入……');
-    api.join(code).then(function (r) {
-      if (r && r.ok) toast('已加入家庭组，清单已同步');
-      else toast('加入失败：' + ((r && r.message) || '组码不对或网络问题'));
-    });
-  });
-
-  var syncNowBtn = $('syncNowBtn');
-  if (syncNowBtn) syncNowBtn.addEventListener('click', function () {
-    var api = window.FGCloud;
-    if (!api) return;
-    if (!navigator.onLine) { toast('现在没网，等有网再同步'); return; }
-    toast('正在同步……');
-    api.syncNow(true).then(function (r) {
-      if (r && r.ok) toast(r.merged ? ('同步完成，更新 ' + r.merged + ' 项') : '同步完成，已是最新');
-      else toast('同步失败：' + ((r && r.message) || '网络问题'));
-    });
-  });
-
-  var leaveGroupBtn = $('leaveGroupBtn');
-  if (leaveGroupBtn) leaveGroupBtn.addEventListener('click', function () {
-    var api = window.FGCloud;
-    if (!api) return;
-    api.leave();
-    toast('已退出家庭组，本机清单还在');
-  });
   var shareClose = $('shareClose');
   if (shareClose) shareClose.addEventListener('click', function () { closeSheet('sharePanel'); });
   var joinFridgeBtn = $('joinFridgeBtn');
@@ -1658,13 +1517,6 @@
   if (joinFridgeCodeInput) joinFridgeCodeInput.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') joinFridge();
   });
-  var genCodeBtn = $('genCodeBtn');
-  if (genCodeBtn) genCodeBtn.addEventListener('click', genCode);
-  var copyCodeBtn = $('copyCodeBtn');
-  if (copyCodeBtn) copyCodeBtn.addEventListener('click', copyCode);
-  var mergeCodeBtn = $('mergeCodeBtn');
-  if (mergeCodeBtn) mergeCodeBtn.addEventListener('click', mergeCode);
-
   var fridgeMask = document.querySelector('#fridgePanel .sheet-mask');
   if (fridgeMask) fridgeMask.addEventListener('click', function () { closeSheet('fridgePanel'); });
   var shareMask = document.querySelector('#sharePanel .sheet-mask');

@@ -115,7 +115,7 @@
         <span class="menu-label">过期提醒测试</span><i class="menu-hint">点一下发通知</i>
       </button>
     </div>
-    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.17</span></p>
+    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.18</span></p>
   </div>
 </div>
 
@@ -168,43 +168,8 @@
              autocapitalize="characters" placeholder="输入 8 位冰箱码">
     </label>
     <button id="joinFridgeBtn" class="btn-primary wide">加入共享冰箱</button>
-
-    <div class="sheet-divider"></div>
-    <p class="sheet-desc">旧版家庭组（兼容老数据，新用法请走上面的冰箱码）</p>
-    <div id="cloudJoined" hidden>
-      <p class="sheet-desc">已加入旧家庭组。</p>
-      <div class="cloud-code-row">
-        <span>组码</span><b id="cloudCodeText">--------</b>
-      </div>
-      <button id="syncNowBtn" class="btn-primary wide">立即同步</button>
-      <p class="cloud-state" id="syncState">还没同步</p>
-      <button id="leaveGroupBtn" class="btn-ghost wide">退出家庭组</button>
-    </div>
-
-    <div id="cloudJoin">
-      <button id="createGroupBtn" class="btn-ghost wide">创建旧家庭组</button>
-      <div class="or-line"><span>或者</span></div>
-      <label class="field">
-        <span>输入旧家庭组码</span>
-        <input id="joinCodeInput" type="text" maxlength="8" autocomplete="off"
-               autocapitalize="characters" placeholder="8 位组码">
-      </label>
-      <button id="joinGroupBtn" class="btn-ghost wide">加入</button>
-    </div>
-
-    <div class="sheet-divider"></div>
-    <p class="sheet-desc">整份清单备份码（可选）：一次性把全部冰箱合并到另一台手机。</p>
-    <button id="genCodeBtn" class="btn-ghost wide">生成整份清单码</button>
-    <textarea id="syncOut" class="code-area" rows="3" readonly placeholder="生成后显示 8 位码"></textarea>
-    <button id="copyCodeBtn" class="btn-ghost wide">复制整份清单码</button>
-
-    <label class="field" style="margin-top:14px">
-      <span>粘贴整份清单码</span>
-      <textarea id="syncIn" class="code-area" rows="3" placeholder="8 位码，或旧版长码"></textarea>
-    </label>
     <div class="sheet-actions">
-      <button id="shareClose" class="btn-ghost">关闭</button>
-      <button id="mergeCodeBtn" class="btn-primary">合并整份清单</button>
+      <button id="shareClose" class="btn-primary">完成</button>
     </div>
   </div>
 </div>
