@@ -1503,15 +1503,23 @@
   /* ---------- 事件 ---------- */
   $('voiceBtn').addEventListener('click', startVoice);
   var hintBtn = $('hintBtn');
-  if (hintBtn) hintBtn.addEventListener('click', function () { openSheet('hintPanel'); });
+  var hintPanel = $('hintPanel');
+  function closeHint() { if (hintPanel) hintPanel.hidden = true; }
+  if (hintBtn) hintBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!hintPanel) return;
+    hintPanel.hidden = !hintPanel.hidden;
+  });
   var hintClose = $('hintClose');
-  if (hintClose) hintClose.addEventListener('click', function () { closeSheet('hintPanel'); });
-  var hintMask = document.querySelector('#hintPanel .sheet-mask');
-  if (hintMask) hintMask.addEventListener('click', function () { closeSheet('hintPanel'); });
+  if (hintClose) hintClose.addEventListener('click', function (e) {
+    e.stopPropagation(); closeHint();
+  });
+  if (hintPanel) hintPanel.addEventListener('click', function (e) { e.stopPropagation(); });
+  document.addEventListener('click', closeHint);
   Array.prototype.forEach.call(document.querySelectorAll('#hintPanel .hint-row'), function (row) {
     row.addEventListener('click', function () {
       $('manualInput').value = row.getAttribute('data-example') || '';
-      closeSheet('hintPanel');
+      closeHint();
       $('manualInput').focus();
     });
   });

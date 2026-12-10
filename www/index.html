@@ -31,6 +31,18 @@
       <span class="voice-title">说一句，记一样</span>
       <button id="hintBtn" class="hint-btn" aria-label="用法示例">?</button>
     </div>
+    <div id="hintPanel" class="hint-popover" hidden>
+      <div class="hint-pop-head">
+        <b>这样说就行</b>
+        <button type="button" id="hintClose" aria-label="关闭">×</button>
+      </div>
+      <div class="hint-list">
+        <button type="button" class="hint-row" data-example="酸奶 7 天"><b>酸奶 7 天</b><span>数字 + 天</span></button>
+        <button type="button" class="hint-row" data-example="西瓜 半天"><b>西瓜 半天</b><span>半天也算</span></button>
+        <button type="button" class="hint-row" data-example="橙汁 后天中午"><b>橙汁 后天中午</b><span>大约的钟点</span></button>
+        <button type="button" class="hint-row" data-example="美林 2027 年 12 月 1 日"><b>美林 2027 年 12 月 1 日</b><span>具体到某天</span></button>
+      </div>
+    </div>
     <button id="voiceBtn" class="voice-btn">
       <span class="mic-icon" aria-hidden="true"><span class="mic-head"></span><span class="mic-body"></span></span>
       <span class="voice-btn-text">点击录入</span>
@@ -103,24 +115,7 @@
         <span class="menu-label">过期提醒测试</span><i class="menu-hint">点一下发通知</i>
       </button>
     </div>
-    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.16</span></p>
-  </div>
-</div>
-
-<div id="hintPanel" class="sheet" hidden>
-  <div class="sheet-mask"></div>
-  <div class="sheet-card">
-    <h3>这样说就行</h3>
-    <p class="sheet-desc">说一句或打一行，点例子直接填进输入框。</p>
-    <div class="hint-list">
-      <button type="button" class="hint-row" data-example="酸奶 7 天"><b>酸奶 7 天</b><span>数字 + 天</span></button>
-      <button type="button" class="hint-row" data-example="西瓜 半天"><b>西瓜 半天</b><span>半天也算</span></button>
-      <button type="button" class="hint-row" data-example="橙汁 后天中午"><b>橙汁 后天中午</b><span>大约的钟点</span></button>
-      <button type="button" class="hint-row" data-example="美林 2027 年 12 月 1 日"><b>美林 2027 年 12 月 1 日</b><span>具体到某天</span></button>
-    </div>
-    <div class="sheet-actions">
-      <button id="hintClose" class="btn-primary">知道了</button>
-    </div>
+    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.17</span></p>
   </div>
 </div>
 

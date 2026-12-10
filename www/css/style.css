@@ -27,7 +27,7 @@ body{padding-bottom:40px}
   border:1px solid var(--line);padding:2px 7px;border-radius:9px;letter-spacing:.3px}
 main{padding:14px 14px 0}
 
-.voice-card{background:var(--card);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+.voice-card{position:relative;background:var(--card);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
 .voice-title{font-size:14px;font-weight:600;margin-bottom:12px}
 .voice-btn{width:100%;border:0;background:var(--green);color:#fff;border-radius:14px;
   padding:16px;font-size:16px;font-weight:600;display:flex;align-items:center;
@@ -238,13 +238,29 @@ main{padding:14px 14px 0}
   color:var(--sub);font-size:12px;line-height:1;padding:0;cursor:pointer;
   font-family:inherit;flex:none}
 .hint-btn:active{background:#F2F5F3}
-.hint-list{display:flex;flex-direction:column;gap:8px}
+.hint-popover{position:absolute;top:42px;right:14px;z-index:120;width:min(320px,calc(100vw - 56px));
+  max-height:calc(100vh - 60px);overflow-y:auto;background:var(--card);border:1px solid var(--border);
+  border-radius:14px;padding:10px;box-shadow:0 8px 26px rgba(31,45,40,.16)}
+.hint-popover::before{content:"";position:absolute;top:-7px;right:8px;width:12px;height:12px;
+  background:var(--card);border-left:1px solid var(--border);border-top:1px solid var(--border);
+  transform:rotate(45deg)}
+.hint-pop-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.hint-pop-head b{font-size:13px;color:var(--ink)}
+.hint-pop-head button{border:0;background:none;color:var(--sub);font-size:18px;line-height:1;padding:0 2px;cursor:pointer}
+.hint-list{display:flex;flex-direction:column;gap:6px}
 .hint-row{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);
   border-radius:12px;background:#FBFCFB;padding:13px 14px;cursor:pointer;text-align:left;
   font-family:inherit}
 .hint-row:active{background:var(--green-soft)}
 .hint-row b{flex:1;min-width:0;font-size:14px;color:var(--ink);font-weight:600}
 .hint-row span{font-size:11px;color:var(--sub);flex:none}
+.hint-popover .hint-list{gap:4px}
+.hint-popover .hint-row{padding:7px 9px;border-radius:10px}
+.hint-popover .hint-row b{font-size:13px}
+@media (max-height:760px){
+  .hint-popover .hint-row span{display:none}
+  .hint-popover .hint-row{padding:9px 10px}
+}
 .code-area.short{font-size:20px;letter-spacing:6px;text-align:center;color:var(--green);font-weight:600}
 
 /* swipe-bg 改成真实按钮后去掉默认样式 */
