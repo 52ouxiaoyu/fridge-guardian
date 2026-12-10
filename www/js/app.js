@@ -235,6 +235,228 @@
 
   /* ---------- 解析输入 ---------- */
   // 例："酸奶，七天" "牛奶 7天" "剩菜 三天" "香蕉 到12月20日"
+  /* 常见冰箱食物 → 推荐保质期（天）。
+   * 规则：同一位置优先匹配更长的词；英文按整词匹配，避免 egg 命中 eggplant。
+   * 数值是「冷藏」的保守推荐，用户明确说了天数时以用户为准。 */
+  var FOOD_DEFAULT_GROUPS = [
+    { name: '乳制品 / 蛋', items: [
+      [['牛奶', 'milk'], 7],
+      [['酸奶', 'yogurt', 'yoghurt'], 7],
+      [['鲜奶油', '淡奶油', 'cream'], 5],
+      [['奶酪', '芝士', 'cheese'], 30],
+      [['黄油', 'butter'], 60],
+      [['豆浆', 'soy milk'], 3],
+      [['鸡蛋', 'egg', 'eggs'], 30],
+      [['鸭蛋', 'duck egg'], 30],
+      [['鹌鹑蛋', 'quail egg'], 30],
+      [['豆腐', 'tofu'], 3],
+      [['豆干', 'dried tofu'], 7],
+      [['腐竹', 'yuba'], 30]
+    ]},
+    { name: '肉类 / 水产', items: [
+      [['猪肉', 'pork'], 3],
+      [['牛肉', 'beef'], 3],
+      [['羊肉', 'lamb', 'mutton'], 3],
+      [['鸡肉', 'chicken'], 2],
+      [['鸭肉', 'duck'], 2],
+      [['排骨', 'ribs'], 3],
+      [['五花肉', 'pork belly'], 3],
+      [['肉馅', 'minced meat', 'ground meat'], 1],
+      [['香肠', 'sausage'], 7],
+      [['火腿', 'ham'], 7],
+      [['培根', 'bacon'], 5],
+      [['腊肉', 'cured meat'], 30],
+      [['熟食', '卤味', 'deli'], 3],
+      [['鱼', 'fish'], 2],
+      [['三文鱼', 'salmon'], 2],
+      [['带鱼', 'hairtail'], 2],
+      [['虾', 'shrimp', 'prawn'], 2],
+      [['螃蟹', 'crab'], 1],
+      [['贝类', 'shellfish', 'clam'], 1],
+      [['鱿鱼', 'squid'], 2],
+      [['章鱼', 'octopus'], 2]
+    ]},
+    { name: '蔬菜', items: [
+      [['青菜', 'bok choy', 'greens'], 3],
+      [['菠菜', 'spinach'], 3],
+      [['生菜', 'lettuce'], 3],
+      [['油菜', 'rapeseed'], 3],
+      [['白菜', 'napa cabbage'], 7],
+      [['包菜', '卷心菜', 'cabbage'], 7],
+      [['芹菜', 'celery'], 5],
+      [['韭菜', 'chives'], 3],
+      [['西兰花', 'broccoli'], 5],
+      [['花菜', 'cauliflower'], 5],
+      [['黄瓜', 'cucumber'], 7],
+      [['西红柿', '番茄', 'tomato'], 7],
+      [['茄子', 'eggplant'], 5],
+      [['青椒', 'green pepper'], 7],
+      [['辣椒', 'chili', 'pepper'], 7],
+      [['胡萝卜', 'carrot'], 14],
+      [['白萝卜', 'radish'], 14],
+      [['土豆', '马铃薯', 'potato'], 14],
+      [['红薯', '地瓜', 'sweet potato'], 14],
+      [['山药', 'yam'], 14],
+      [['芋头', 'taro'], 14],
+      [['洋葱', 'onion'], 14],
+      [['大蒜', '蒜', 'garlic'], 30],
+      [['姜', 'ginger'], 30],
+      [['玉米', 'corn'], 5],
+      [['南瓜', 'pumpkin'], 7],
+      [['冬瓜', 'winter melon'], 7],
+      [['丝瓜', 'loofah'], 5],
+      [['苦瓜', 'bitter melon'], 7],
+      [['蘑菇', 'mushroom'], 5],
+      [['香菇', 'shiitake'], 5],
+      [['金针菇', 'enoki'], 5],
+      [['木耳', 'wood ear'], 7],
+      [['豆芽', 'bean sprouts'], 3],
+      [['芦笋', 'asparagus'], 3],
+      [['莲藕', 'lotus root'], 7],
+      [['秋葵', 'okra'], 3],
+      [['豌豆', 'peas'], 5],
+      [['四季豆', 'green beans'], 5],
+      [['荷兰豆', 'snow peas'], 5]
+    ]},
+    { name: '水果', items: [
+      [['苹果', 'apple'], 15],
+      [['青苹果', 'green apple'], 15],
+      [['香蕉', 'banana'], 5],
+      [['橙子', '橙', 'orange'], 14],
+      [['橘子', 'mandarin', 'tangerine'], 14],
+      [['柠檬', 'lemon'], 14],
+      [['梨', 'pear'], 14],
+      [['桃子', '桃', 'peach'], 5],
+      [['油桃', 'nectarine'], 5],
+      [['樱桃', '车厘子', 'cherry', 'cherries'], 5],
+      [['葡萄', '提子', 'grape', 'grapes'], 7],
+      [['草莓', 'strawberry', 'strawberries'], 3],
+      [['蓝莓', 'blueberry', 'blueberries'], 5],
+      [['树莓', 'raspberry'], 3],
+      [['桑葚', 'mulberry'], 3],
+      [['西瓜', 'watermelon'], 7],
+      [['哈密瓜', 'cantaloupe'], 7],
+      [['甜瓜', '香瓜', 'melon'], 7],
+      [['火龙果', 'dragon fruit'], 7],
+      [['榴莲', 'durian'], 3],
+      [['木瓜', 'papaya'], 5],
+      [['椰子', 'coconut'], 7],
+      [['牛油果', 'avocado'], 5],
+      [['猕猴桃', '奇异果', 'kiwi'], 7],
+      [['芒果', 'mango'], 5],
+      [['菠萝', '凤梨', 'pineapple'], 5],
+      [['龙眼', 'longan'], 5],
+      [['荔枝', 'lychee'], 5],
+      [['石榴', 'pomegranate'], 14],
+      [['柿子', 'persimmon'], 7],
+      [['无花果', 'fig'], 3],
+      [['百香果', 'passion fruit'], 7]
+    ]},
+    { name: '主食 / 熟食 / 速冻', items: [
+      [['面包', 'bread'], 5],
+      [['吐司', 'toast'], 5],
+      [['馒头', 'steamed bun'], 3],
+      [['花卷', 'bun'], 3],
+      [['包子', 'bao', 'bun'], 3],
+      [['饺子', 'dumpling', 'dumplings'], 3],
+      [['馄饨', 'wonton'], 3],
+      [['汤圆', 'glutinous rice ball'], 3],
+      [['年糕', 'rice cake'], 5],
+      [['米饭', 'rice'], 2],
+      [['剩饭', 'leftover rice'], 2],
+      [['面条', 'noodle', 'noodles'], 2],
+      [['米线', 'rice noodle'], 2],
+      [['粥', 'congee', 'porridge'], 2],
+      [['汤', 'soup'], 3],
+      [['披萨', 'pizza'], 3],
+      [['汉堡', 'burger'], 2],
+      [['三明治', 'sandwich'], 2],
+      [['寿司', 'sushi'], 1],
+      [['蛋糕', 'cake'], 3],
+      [['月饼', 'mooncake'], 7],
+      [['饼干', 'biscuit', 'cookie'], 30],
+      [['方便面', 'instant noodles'], 180],
+      [['冷冻水饺', 'frozen dumplings'], 90],
+      [['冷冻汤圆', 'frozen rice balls'], 90],
+      [['冷冻食品', '速冻食品', 'frozen food'], 90],
+      [['剩菜', 'leftovers'], 3],
+      [['盒饭', '便当', 'bento'], 2]
+    ]},
+    { name: '调料 / 酱料', items: [
+      [['蜂蜜', 'honey'], 365],
+      [['果酱', 'jam'], 30],
+      [['花生酱', 'peanut butter'], 60],
+      [['沙拉酱', 'salad dressing'], 30],
+      [['蛋黄酱', 'mayonnaise'], 30],
+      [['番茄酱', 'ketchup'], 30],
+      [['酱油', 'soy sauce'], 180],
+      [['醋', 'vinegar'], 365],
+      [['蚝油', 'oyster sauce'], 60],
+      [['辣椒酱', 'chili sauce'], 60],
+      [['豆瓣酱', 'bean paste'], 60],
+      [['芝麻酱', 'sesame paste'], 60],
+      [['火锅底料', 'hot pot base'], 90]
+    ]},
+    { name: '饮料 / 甜品', items: [
+      [['果汁', 'juice'], 5],
+      [['奶茶', 'milk tea'], 1],
+      [['可乐', 'cola'], 3],
+      [['雪碧', 'sprite'], 3],
+      [['汽水', 'soda'], 3],
+      [['啤酒', 'beer'], 30],
+      [['红酒', 'red wine'], 3],
+      [['白酒', 'baijiu'], 365],
+      [['咖啡', 'coffee'], 7],
+      [['绿茶', 'green tea'], 7],
+      [['红茶', 'black tea'], 7],
+      [['茶', 'tea'], 1],
+      [['矿泉水', 'mineral water'], 365],
+      [['巧克力', 'chocolate'], 60],
+      [['糖果', 'candy'], 180],
+      [['布丁', 'pudding'], 3],
+      [['果冻', 'jelly'], 7],
+      [['冰淇淋', 'ice cream'], 30],
+      [['雪糕', 'ice cream bar'], 30]
+    ]},
+    { name: '坚果 / 其他', items: [
+      [['坚果', 'nuts'], 30],
+      [['花生', 'peanut'], 30],
+      [['核桃', 'walnut'], 30],
+      [['板栗', 'chestnut'], 7],
+      [['瓜子', 'sunflower seeds'], 90]
+    ]}
+  ];
+
+  /* 英文按整词匹配；中文按子串匹配 */
+  function matchFoodKey(text, key) {
+    if (!key) return -1;
+    if (/^[a-z0-9 ]+$/i.test(key)) {
+      var safe = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      var re = new RegExp('(^|[^a-z0-9])' + safe + '($|[^a-z0-9])', 'i');
+      var m = re.exec(text);
+      return m ? m.index + m[1].length : -1;
+    }
+    return text.indexOf(key);
+  }
+
+  function defaultFoodDays(text) {
+    var best = null;
+    for (var g = 0; g < FOOD_DEFAULT_GROUPS.length; g++) {
+      var list = FOOD_DEFAULT_GROUPS[g].items;
+      for (var i = 0; i < list.length; i++) {
+        var keys = list[i][0], days = list[i][1];
+        for (var k = 0; k < keys.length; k++) {
+          var idx = matchFoodKey(text, keys[k]);
+          if (idx < 0) continue;
+          if (!best || idx < best.idx || (idx === best.idx && keys[k].length > best.len)) {
+            best = { days: days, idx: idx, len: keys[k].length };
+          }
+        }
+      }
+    }
+    return best ? best.days : null;
+  }
+
   function parseInput(text) {
     text = (text || '').trim();
     if (!text) return null;
@@ -315,6 +537,15 @@
       if (halfM) { days = 0.5; text = text.replace(halfM[0], ''); }
     }
 
+    // 英文天数：apple 2day / milk 2 days / yogurt 3d
+    if (days === null) {
+      var enM = text.match(/(\d+(?:\.\d+)?)\s*(days?|d)\b/i);
+      if (enM) {
+        var enNum = parseFloat(enM[1]);
+        if (!isNaN(enNum)) { days = enNum; text = text.replace(enM[0], ''); }
+      }
+    }
+
     if (days === null) {
       // 单位：天/日/周/星期/月/年（「零天」「0天」由这里按中文数字得 0）
       var unitMatch = text.match(/([零一二两三四五六七八九十\d]+)\s*(?:个\s*)?(天|日|周|星期|个月|月|年)/);
@@ -342,22 +573,17 @@
       if (todayM) { days = 0; text = text.replace(todayM[0], ''); }
     }
 
-    // 常用食物默认保质期（没说天数时）
-    var defaults = {
-      '牛奶':7, '酸奶':7, '剩菜':3, '鸡蛋':30, '香蕉':5, '苹果':15,
-      '面包':5, '蛋糕':3, '青菜':5, '西红柿':7, '黄瓜':7, '猪肉':3,
-      '鸡肉':3, '鱼':2, '豆腐':3, '西瓜':7, '葡萄':7, '草莓':3
-    };
+    // 没说天数时，按常见冰箱食物的推荐保质期兜底
+    var defaulted = false;
     if (days === null) {
-      for (var key in defaults) {
-        if (text.indexOf(key) >= 0) { days = defaults[key]; break; }
-      }
+      var def = defaultFoodDays(text);
+      if (def !== null) { days = def; defaulted = true; }
     }
-    if (days === null) days = 7;
+    if (days === null) { days = 7; defaulted = true; }
 
     var name = text.replace(/[，,。！!\s]+$/, '').replace(/^[，,。！!\s]+/, '').trim();
     if (!name) return null;
-    return { name: name, days: days, until: until };
+    return { name: name, days: days, until: until, defaulted: defaulted };
   }
 
   /* ---------- 添加 ---------- */
@@ -391,7 +617,7 @@
     });
     save();
     render();
-    toast('已记录：' + parsed.name + ' · ' + fmtWhen(parsed));
+    toast('已记录：' + parsed.name + ' · ' + (parsed.defaulted ? '默认 ' : '') + fmtWhen(parsed));
   }
 
   /* ---------- 分级 ---------- */
@@ -715,6 +941,91 @@
     toast('已移出冰箱：' + item.name);
   }
 
+  /* ---------- 修改到期日期 ---------- */
+  var editingItem = null;
+
+  function dateValue(ts) {
+    var d = new Date(ts);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' +
+      ('0' + d.getDate()).slice(-2);
+  }
+  function fmtDate(ts) {
+    var d = new Date(ts);
+    return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function fmtDefaultDays(d) {
+    if (d >= 365 && d % 365 === 0) return (d / 365) + ' 年';
+    if (d >= 30 && d % 30 === 0) return (d / 30) + ' 个月';
+    return d + ' 天';
+  }
+
+  function openDateEditor(item) {
+    editingItem = item;
+    var nameEl = $('dateItemName');
+    if (nameEl) nameEl.textContent = item.name;
+    var cur = $('dateCurrent');
+    if (cur) cur.textContent = '当前到期：' + fmtDate(item.expireAt) + ' · ' + levelOf(item).label;
+    var inp = $('dateInput');
+    if (inp) inp.value = dateValue(item.expireAt);
+    openSheet('datePanel');
+  }
+
+  function setDateDays(offset) {
+    var d = new Date();
+    d.setDate(d.getDate() + offset);
+    var inp = $('dateInput');
+    if (inp) inp.value = dateValue(d.getTime());
+  }
+
+  function saveDateEditor() {
+    if (!editingItem) return;
+    var inp = $('dateInput');
+    var v = (inp && inp.value) || '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { toast('先选一个日期'); return; }
+    var p = v.split('-');
+    var now = new Date();
+    var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10),
+      now.getHours(), now.getMinutes(), now.getSeconds(), 0);
+    if (isNaN(d.getTime())) { toast('日期不对'); return; }
+    // 选今天 = 到今晚结束；选以后 = 按现在的时间算，保证「7 天后」就是 7 天
+    if (dateValue(d.getTime()) === dateValue(now.getTime())) d.setHours(23, 59, 59, 999);
+    if (d.getTime() < editingItem.addedAt) { toast('到期日期不能早于放入日期'); return; }
+    editingItem.expireAt = d.getTime();
+    editingItem.days = (editingItem.expireAt - editingItem.addedAt) / 86400000;
+    editingItem.updatedAt = Date.now();
+    var item = editingItem;
+    editingItem = null;
+    save();
+    render();
+    closeSheet('datePanel');
+    toast('已改到 ' + fmtDate(item.expireAt));
+  }
+
+  function renderDefaults() {
+    var box = $('defaultsList');
+    if (!box) return;
+    box.innerHTML = '';
+    FOOD_DEFAULT_GROUPS.forEach(function (g) {
+      var sec = document.createElement('div');
+      sec.className = 'defaults-group';
+      var h = document.createElement('h4');
+      h.textContent = g.name;
+      sec.appendChild(h);
+      g.items.forEach(function (row) {
+        var line = document.createElement('div');
+        line.className = 'defaults-row';
+        var name = document.createElement('span');
+        name.textContent = row[0][0];
+        var days = document.createElement('span');
+        days.textContent = fmtDefaultDays(row[1]);
+        line.appendChild(name);
+        line.appendChild(days);
+        sec.appendChild(line);
+      });
+      box.appendChild(sec);
+    });
+  }
+
   function makeCard(item, lv) {
     var card = document.createElement('div');
     card.className = 'food-card';
@@ -762,9 +1073,10 @@
     content.addEventListener('touchend', function () { startX = null; });
     content.addEventListener('touchcancel', function () { startX = null; });
 
-    // 点卡片本体 = 收回，不做任何删除
+    // 点卡片本体 = 修改到期日期；滑开时先收回，避免误触
     content.addEventListener('click', function () {
-      if (card.classList.contains('swiped')) card.classList.remove('swiped');
+      if (card.classList.contains('swiped')) { card.classList.remove('swiped'); return; }
+      openDateEditor(item);
     });
     return card;
   }
@@ -1494,6 +1806,17 @@
   var fridgeClose = $('fridgeClose');
   if (fridgeClose) fridgeClose.addEventListener('click', function () { closeSheet('fridgePanel'); });
 
+  var menuDefaults = $('menuDefaults');
+  if (menuDefaults) menuDefaults.addEventListener('click', function () {
+    closeSheet('settingsPanel');
+    renderDefaults();
+    openSheet('defaultsPanel');
+  });
+  var defaultsClose = $('defaultsClose');
+  if (defaultsClose) defaultsClose.addEventListener('click', function () { closeSheet('defaultsPanel'); });
+  var defaultsMask = document.querySelector('#defaultsPanel .sheet-mask');
+  if (defaultsMask) defaultsMask.addEventListener('click', function () { closeSheet('defaultsPanel'); });
+
   var addFridgeBtn = $('addFridgeBtn');
   if (addFridgeBtn) addFridgeBtn.addEventListener('click', addFridge);
   var newFridgeName = $('newFridgeName');
@@ -1521,6 +1844,25 @@
   if (fridgeMask) fridgeMask.addEventListener('click', function () { closeSheet('fridgePanel'); });
   var shareMask = document.querySelector('#sharePanel .sheet-mask');
   if (shareMask) shareMask.addEventListener('click', function () { closeSheet('sharePanel'); });
+
+  var dateCancel = $('dateCancel');
+  if (dateCancel) dateCancel.addEventListener('click', function () {
+    editingItem = null;
+    closeSheet('datePanel');
+  });
+  var dateSave = $('dateSave');
+  if (dateSave) dateSave.addEventListener('click', saveDateEditor);
+  var dateMask = document.querySelector('#datePanel .sheet-mask');
+  if (dateMask) dateMask.addEventListener('click', function () {
+    editingItem = null;
+    closeSheet('datePanel');
+  });
+  var dateChips = document.querySelectorAll('.date-chip');
+  for (var dc = 0; dc < dateChips.length; dc++) {
+    dateChips[dc].addEventListener('click', function () {
+      setDateDays(parseInt(this.getAttribute('data-days'), 10) || 0);
+    });
+  }
 
   $('archiveToggle').addEventListener('click', function () {
     var al = $('archiveList');

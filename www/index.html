@@ -41,6 +41,7 @@
         <button type="button" class="hint-row" data-example="西瓜 半天"><b>西瓜 半天</b><span>半天也算</span></button>
         <button type="button" class="hint-row" data-example="橙汁 后天中午"><b>橙汁 后天中午</b><span>大约的钟点</span></button>
         <button type="button" class="hint-row" data-example="美林 2027 年 12 月 1 日"><b>美林 2027 年 12 月 1 日</b><span>具体到某天</span></button>
+        <button type="button" class="hint-row" data-example="apple 2day"><b>apple 2day</b><span>英文天数也行</span></button>
       </div>
     </div>
     <button id="voiceBtn" class="voice-btn">
@@ -108,6 +109,9 @@
         <span class="menu-label">我的冰箱</span>
         <i class="menu-hint" id="menuFridgeHint">1 个冰箱 · 0 样</i>
       </button>
+      <button class="menu-row" id="menuDefaults">
+        <span class="menu-label">默认保质期</span><i class="menu-hint">忘了写天数也能记</i>
+      </button>
       <button class="menu-row" id="menuShare">
         <span class="menu-label">共享冰箱</span><i class="menu-hint">家人同事分开管</i>
       </button>
@@ -115,7 +119,7 @@
         <span class="menu-label">过期提醒测试</span><i class="menu-hint">点一下发通知</i>
       </button>
     </div>
-    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.18</span></p>
+    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.19</span></p>
   </div>
 </div>
 
@@ -170,6 +174,42 @@
     <button id="joinFridgeBtn" class="btn-primary wide">加入共享冰箱</button>
     <div class="sheet-actions">
       <button id="shareClose" class="btn-primary">完成</button>
+    </div>
+  </div>
+</div>
+
+<div id="datePanel" class="sheet" hidden>
+  <div class="sheet-mask"></div>
+  <div class="sheet-card">
+    <h3>修改到期日期</h3>
+    <p class="sheet-desc" id="dateItemName">—</p>
+    <p class="date-current" id="dateCurrent">当前到期：—</p>
+    <p class="sheet-desc">选今天就到今晚结束；选以后按现在的时间算。</p>
+    <label class="field">
+      <span>到期日期</span>
+      <input id="dateInput" type="date">
+    </label>
+    <div class="date-quick">
+      <button type="button" class="date-chip" data-days="0">今天</button>
+      <button type="button" class="date-chip" data-days="1">明天</button>
+      <button type="button" class="date-chip" data-days="3">3 天后</button>
+      <button type="button" class="date-chip" data-days="7">7 天后</button>
+    </div>
+    <div class="sheet-actions">
+      <button id="dateCancel" class="btn-ghost">取消</button>
+      <button id="dateSave" class="btn-primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="defaultsPanel" class="sheet" hidden>
+  <div class="sheet-mask"></div>
+  <div class="sheet-card">
+    <h3>默认保质期</h3>
+    <p class="sheet-desc">没写天数时，按下面的推荐值记录；明确说了天数就以你说的为准。数值按冷藏保守估计。</p>
+    <div id="defaultsList" class="defaults-list"></div>
+    <div class="sheet-actions">
+      <button id="defaultsClose" class="btn-primary">完成</button>
     </div>
   </div>
 </div>

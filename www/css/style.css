@@ -169,6 +169,21 @@ main{padding:14px 14px 0}
 .btn-primary{flex:1;border:0;background:var(--green);color:#fff;border-radius:12px;
   padding:12px;font-size:14px;font-weight:600;cursor:pointer}
 
+/* ---------- 修改日期 / 默认保质期 ---------- */
+.date-current{font-size:12px;color:var(--sub);margin:-8px 0 14px}
+.date-quick{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.date-chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;
+  padding:8px 14px;font-size:13px;font-family:inherit;cursor:pointer}
+.date-chip:active{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.defaults-list{max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  border-top:1px solid var(--line)}
+.defaults-group{padding:12px 0 4px;border-bottom:1px solid var(--line)}
+.defaults-group:last-child{border-bottom:0}
+.defaults-group h4{margin:0 0 8px;font-size:13px;color:var(--green)}
+.defaults-row{display:flex;justify-content:space-between;gap:12px;font-size:13px;
+  color:var(--ink);padding:5px 0}
+.defaults-row span:last-child{color:var(--sub);white-space:nowrap}
+
 /* ---------- 冰箱切换条 ---------- */
 .fridge-bar-wrap{display:flex;align-items:center;gap:8px;padding:10px 16px 2px;background:#fff;
   border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
