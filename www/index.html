@@ -119,7 +119,7 @@
         <span class="menu-label">过期提醒测试</span><i class="menu-hint">点一下发通知</i>
       </button>
     </div>
-    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.19</span></p>
+    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.20</span></p>
   </div>
 </div>
 
@@ -181,20 +181,27 @@
 <div id="datePanel" class="sheet" hidden>
   <div class="sheet-mask"></div>
   <div class="sheet-card">
-    <h3>修改到期日期</h3>
-    <p class="sheet-desc" id="dateItemName">—</p>
-    <p class="date-current" id="dateCurrent">当前到期：—</p>
-    <p class="sheet-desc">选今天就到今晚结束；选以后按现在的时间算。</p>
+    <h3>编辑食物</h3>
     <label class="field">
-      <span>到期日期</span>
-      <input id="dateInput" type="date">
+      <span>名称</span>
+      <input id="itemNameInput" type="text" maxlength="24" autocomplete="off" placeholder="比如 酸奶">
     </label>
+    <div class="field">
+      <span>图标<i class="icon-hint" id="iconHint">自动</i></span>
+      <div class="icon-picker" id="iconPicker"></div>
+    </div>
+    <p class="date-current" id="dateCurrent">当前到期：—</p>
     <div class="date-quick">
       <button type="button" class="date-chip" data-days="0">今天</button>
       <button type="button" class="date-chip" data-days="1">明天</button>
       <button type="button" class="date-chip" data-days="3">3 天后</button>
       <button type="button" class="date-chip" data-days="7">7 天后</button>
     </div>
+    <label class="field">
+      <span>到期日期</span>
+      <input id="dateInput" type="date">
+    </label>
+    <p class="sheet-desc">选今天就到今晚结束；选以后按现在的时间算。</p>
     <div class="sheet-actions">
       <button id="dateCancel" class="btn-ghost">取消</button>
       <button id="dateSave" class="btn-primary">保存</button>

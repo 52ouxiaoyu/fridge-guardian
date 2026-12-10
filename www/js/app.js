@@ -75,6 +75,7 @@
       addedAt: addedAt,
       expireAt: expireAt,
       createdText: (raw && raw.createdText) || '',
+      icon: String((raw && raw.icon) || ''),   // 空 = 跟着名称自动选图标
       archived: !!(raw && raw.archived),
       archivedAt: (raw && raw.archivedAt) || null,
       updatedAt: (raw && raw.updatedAt) || addedAt
@@ -721,6 +722,28 @@
     ['板栗','🌰'], ['坚果','🌰'], ['瓜子','🌰']
   ];
 
+  /* 英文别名：按整词匹配（\b），避免 steak 命中 tea、hamburger 命中 ham */
+  var EMOJI_EN = [
+    ['watermelon','🍉'], ['apple','🍎'], ['orange','🍊'], ['lemon','🍋'], ['banana','🍌'],
+    ['grape','🍇'], ['strawberry','🍓'], ['blueberry','🫐'], ['raspberry','🫐'], ['pear','🍐'],
+    ['peach','🍑'], ['cherry','🍒'], ['mango','🥭'], ['pineapple','🍍'], ['coconut','🥥'],
+    ['kiwi','🥝'], ['avocado','🥑'], ['melon','🍈'], ['tomato','🍅'], ['cucumber','🥒'],
+    ['potato','🥔'], ['carrot','🥕'], ['onion','🧅'], ['garlic','🧄'], ['corn','🌽'],
+    ['mushroom','🍄'], ['eggplant','🍆'], ['pumpkin','🎃'], ['broccoli','🥦'], ['cabbage','🥬'],
+    ['lettuce','🥬'], ['spinach','🥬'], ['pepper','🌶️'], ['celery','🥬'],
+    ['beef','🥩'], ['pork','🥩'], ['steak','🥩'], ['chicken','🍗'], ['egg','🥚'],
+    ['bacon','🥓'], ['sausage','🌭'], ['ham','🌭'], ['fish','🐟'], ['salmon','🐟'],
+    ['shrimp','🦐'], ['crab','🦀'], ['lobster','🦞'], ['squid','🦑'], ['oyster','🦪'],
+    ['rice','🍚'], ['noodle','🍜'], ['dumpling','🥟'], ['bread','🍞'], ['toast','🍞'],
+    ['cake','🍰'], ['cookie','🍪'], ['pizza','🍕'], ['sandwich','🥪'], ['hamburger','🍔'],
+    ['sushi','🍣'], ['soup','🍲'], ['porridge','🥣'], ['bento','🍱'], ['fries','🍟'],
+    ['milk','🥛'], ['yogurt','🥛'], ['yoghurt','🥛'], ['cheese','🧀'], ['butter','🧈'],
+    ['ice cream','🍦'], ['juice','🧃'], ['coffee','☕'], ['tea','🍵'], ['beer','🍺'],
+    ['wine','🍷'], ['water','💧'], ['honey','🍯'], ['chocolate','🍫'], ['candy','🍬'],
+    ['pudding','🍮'], ['popcorn','🍿'], ['medicine','💊'], ['pill','💊'], ['peanut','🥜'],
+    ['walnut','🌰'], ['nut','🌰'], ['ice','🧊']
+  ];
+
   function emojiHits(name) {
     var hits = [];
     for (var i = 0; i < EMOJI_MAP.length; i++) {
@@ -728,6 +751,15 @@
       var p = name.indexOf(k);
       if (p < 0) continue;
       hits.push({ p: p, len: k.length, e: EMOJI_MAP[i][1] });
+    }
+    var lower = name.toLowerCase();
+    for (var j = 0; j < EMOJI_EN.length; j++) {
+      var w = EMOJI_EN[j][0];
+      var re = new RegExp('(^|[^a-z])(' + w + ')(s|es)?(?![a-z])');
+      var m = re.exec(lower);
+      if (!m) continue;
+      var at = m.index + m[1].length;
+      hits.push({ p: at, len: m[2].length, e: EMOJI_EN[j][1] });
     }
     hits.sort(function (a, b) { return a.p - b.p || b.len - a.len; });
     return hits;
@@ -757,7 +789,8 @@
     for (var j = 1; j < hits.length && out.length < 2; j++) {
       var h = hits[j];
       if (out.indexOf(h.e) >= 0) continue;
-      var ok = hasSep || (first.len >= 2 && h.len >= 2 && h.p >= first.p + first.len);
+      if (h.p < first.p + first.len) continue;   // 和第一个图标重叠（ice cream 里的 ice）
+      var ok = hasSep || (first.len >= 2 && h.len >= 2);
       if (ok) out.push(h.e);
     }
     if (ANDROID_MAJOR < 9) {
@@ -765,6 +798,23 @@
     }
     return out.join('');
   }
+
+  /* 用户自己挑过图标就用挑的；没挑过就按名称自动匹配 */
+  function iconOf(item) {
+    var ic = String((item && item.icon) || '');
+    if (ic) return ANDROID_MAJOR < 9 ? (EMOJI_FALLBACK[ic] || ic) : ic;
+    return emojiOf((item && item.name) || '');
+  }
+
+  /* 图标选择器的候选清单，按类别分组 */
+  var ICON_GROUPS = [
+    { name: '水果', list: ['🍎','🍏','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🥑'] },
+    { name: '蔬菜', list: ['🥬','🥦','🥒','🌶️','🌽','🥕','🧅','🧄','🥔','🍠','🍄','🍆','🎃','🌱','🥗'] },
+    { name: '肉蛋水产', list: ['🥩','🍖','🍗','🥚','🍳','🥓','🌭','🐟','🦐','🦀','🦞','🦑','🐙','🦪','🐔'] },
+    { name: '主食熟食', list: ['🍚','🍜','🥟','🍞','🥖','🥐','🍰','🍪','🥮','🥣','🍲','🍕','🥪','🍟','🍣','🍡','🍙','🍱'] },
+    { name: '奶饮甜品', list: ['🥛','🧀','🧈','🍦','🧃','🧋','🥤','☕','🍵','🍺','🍷','🥃','💧','🍯','🍫','🍬','🍮','🍿'] },
+    { name: '其他', list: ['💊','🥜','🌰','🧊','🥫'] }
+  ];
 
   /* ---------- 渲染 ---------- */
   function fridgeName(id) {
@@ -850,7 +900,7 @@
         save(); render();
       };
 
-      div.innerHTML = '<span class="arc-emoji">' + emojiOf(item.name) + '</span>' +
+      div.innerHTML = '<span class="arc-emoji">' + iconOf(item) + '</span>' +
         '<span class="arc-main"><span class="n">' + escapeHtml(item.name) + '</span>' +
         '<span class="arc-meta">' + fmtArchivedAt(when) + '</span></span>';
       div.appendChild(delBtn);
@@ -941,8 +991,9 @@
     toast('已移出冰箱：' + item.name);
   }
 
-  /* ---------- 修改到期日期 ---------- */
+  /* ---------- 编辑食物：名称 / 图标 / 到期日期 ---------- */
   var editingItem = null;
+  var editingIcon = '';
 
   function dateValue(ts) {
     var d = new Date(ts);
@@ -959,14 +1010,56 @@
     return d + ' 天';
   }
 
+  function renderIconPicker() {
+    var box = $('iconPicker');
+    if (!box) return;
+    box.innerHTML = '';
+
+    var auto = document.createElement('button');
+    auto.type = 'button';
+    auto.className = 'icon-auto' + (editingIcon ? '' : ' on');
+    auto.textContent = '自动（按名称匹配）';
+    auto.addEventListener('click', function () { editingIcon = ''; renderIconPicker(); });
+    box.appendChild(auto);
+
+    ICON_GROUPS.forEach(function (g) {
+      var h = document.createElement('h5');
+      h.textContent = g.name;
+      box.appendChild(h);
+      var grid = document.createElement('div');
+      grid.className = 'icon-grid';
+      g.list.forEach(function (raw) {
+        var e = ANDROID_MAJOR < 9 ? (EMOJI_FALLBACK[raw] || raw) : raw;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'icon-cell' + (editingIcon === e ? ' on' : '');
+        b.textContent = e;
+        b.addEventListener('click', function () { editingIcon = e; renderIconPicker(); });
+        grid.appendChild(b);
+      });
+      box.appendChild(grid);
+    });
+    updateIconHint();
+  }
+
+  function updateIconHint() {
+    var hint = $('iconHint');
+    if (!hint) return;
+    if (editingIcon) { hint.textContent = '已选 ' + editingIcon; return; }
+    var inp = $('itemNameInput');
+    hint.textContent = '自动 ' + emojiOf((inp && inp.value || '').trim());
+  }
+
   function openDateEditor(item) {
     editingItem = item;
-    var nameEl = $('dateItemName');
-    if (nameEl) nameEl.textContent = item.name;
+    editingIcon = item.icon || '';
+    var nameInp = $('itemNameInput');
+    if (nameInp) nameInp.value = item.name;
     var cur = $('dateCurrent');
     if (cur) cur.textContent = '当前到期：' + fmtDate(item.expireAt) + ' · ' + levelOf(item).label;
     var inp = $('dateInput');
     if (inp) inp.value = dateValue(item.expireAt);
+    renderIconPicker();
     openSheet('datePanel');
   }
 
@@ -979,6 +1072,9 @@
 
   function saveDateEditor() {
     if (!editingItem) return;
+    var nameInp = $('itemNameInput');
+    var nm = (nameInp && nameInp.value || '').replace(/\s+/g, ' ').trim();
+    if (!nm) { toast('名称不能为空'); return; }
     var inp = $('dateInput');
     var v = (inp && inp.value) || '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { toast('先选一个日期'); return; }
@@ -990,6 +1086,8 @@
     // 选今天 = 到今晚结束；选以后 = 按现在的时间算，保证「7 天后」就是 7 天
     if (dateValue(d.getTime()) === dateValue(now.getTime())) d.setHours(23, 59, 59, 999);
     if (d.getTime() < editingItem.addedAt) { toast('到期日期不能早于放入日期'); return; }
+    editingItem.name = nm;
+    editingItem.icon = editingIcon;
     editingItem.expireAt = d.getTime();
     editingItem.days = (editingItem.expireAt - editingItem.addedAt) / 86400000;
     editingItem.updatedAt = Date.now();
@@ -998,7 +1096,7 @@
     save();
     render();
     closeSheet('datePanel');
-    toast('已改到 ' + fmtDate(item.expireAt));
+    toast('已保存：' + item.name);
   }
 
   function renderDefaults() {
@@ -1037,7 +1135,7 @@
     content.className = 'content';
     var meta = new Date(item.addedAt);
     var dateStr = (meta.getMonth() + 1) + '/' + meta.getDate() + ' 放入';
-    var em = emojiOf(item.name);
+    var em = iconOf(item);
     // 两个图标时缩小一点，别挤掉食物名
     var emCls = em.length > 2 ? 'food-emoji two' : 'food-emoji';
     content.innerHTML =
@@ -1339,7 +1437,8 @@
       f: fridges.map(function (f) { return [f.id, f.name, f.code]; }),
       i: items.filter(function (i) { return ids.indexOf(i.fridgeId) >= 0; }).map(function (i) {
         return [i.id, i.fridgeId, i.name, i.days, i.addedAt,
-                i.archived ? 1 : 0, i.archivedAt || 0, i.updatedAt || i.addedAt];
+                i.archived ? 1 : 0, i.archivedAt || 0, i.updatedAt || i.addedAt,
+                i.icon || ''];
       }),
       x: (db.deleted instanceof Array ? db.deleted : []).filter(function (d) {
         return ids.indexOf(d.fridgeId) >= 0;
@@ -1401,6 +1500,7 @@
         addedAt: addedAt,
         expireAt: addedAt + days * 86400000,
         createdText: '',
+        icon: String(row[8] || ''),      // 旧数据包没有第 9 项，按自动图标处理
         archived: !!row[5],
         archivedAt: Number(row[6]) || null,
         updatedAt: Number(row[7]) || addedAt
@@ -1414,7 +1514,7 @@
         ex.name = obj.name; ex.days = obj.days; ex.addedAt = obj.addedAt;
         ex.expireAt = obj.expireAt; ex.archived = obj.archived;
         ex.archivedAt = obj.archivedAt; ex.updatedAt = obj.updatedAt;
-        ex.fridgeId = obj.fridgeId;
+        ex.fridgeId = obj.fridgeId; ex.icon = obj.icon;
         changes++;
       }
     });
@@ -1863,6 +1963,9 @@
       setDateDays(parseInt(this.getAttribute('data-days'), 10) || 0);
     });
   }
+  // 改名称时，如果图标还是「自动」，提示里实时跟着变
+  var itemNameInput = $('itemNameInput');
+  if (itemNameInput) itemNameInput.addEventListener('input', updateIconHint);
 
   $('archiveToggle').addEventListener('click', function () {
     var al = $('archiveList');

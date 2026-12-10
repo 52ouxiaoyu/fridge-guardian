@@ -175,6 +175,17 @@ main{padding:14px 14px 0}
 .date-chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;
   padding:8px 14px;font-size:13px;font-family:inherit;cursor:pointer}
 .date-chip:active{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.icon-hint{float:right;font-style:normal;font-size:11px;color:var(--green)}
+.icon-picker{max-height:32vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  border:1px solid var(--line);border-radius:10px;padding:6px 8px 10px;background:#FBFCFB}
+.icon-picker h5{margin:8px 0 5px;font-size:11px;color:var(--sub);font-weight:500}
+.icon-auto{width:100%;border:1px dashed var(--line);background:#fff;color:var(--sub);
+  border-radius:8px;padding:8px;font-size:12px;font-family:inherit;cursor:pointer;margin-top:4px}
+.icon-auto.on{border-style:solid;border-color:var(--green);background:var(--green-soft);color:var(--green)}
+.icon-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.icon-cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;padding:0;
+  border:1px solid transparent;border-radius:8px;background:#fff;font-size:19px;line-height:1;cursor:pointer}
+.icon-cell.on{border-color:var(--green);background:var(--green-soft)}
 .defaults-list{max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
   border-top:1px solid var(--line)}
 .defaults-group{padding:12px 0 4px;border-bottom:1px solid var(--line)}
