@@ -1,0 +1,1 @@
+// 无 Cordova 插件时保持为空即可，app/capacitor.build.gradle 会 apply 这个文件。

@@ -1,0 +1,17 @@
+// Capacitor 需要的 Cordova 插件容器：本项目目前没有 Cordova 插件，
+// 保留一个最小 library 模块，避免每台新电脑都要跑 cap sync 重建它。
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.getcapacitor.cordova.android.plugins'
+    compileSdk rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+    }
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+}

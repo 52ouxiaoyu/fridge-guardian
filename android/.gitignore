@@ -89,8 +89,13 @@ lint/tmp/
 # Android Profiling
 *.hprof
 
-# Cordova plugins for Capacitor
-capacitor-cordova-android-plugins
+# Cordova plugins for Capacitor：保留最小占位模块，其余生成物继续忽略
+capacitor-cordova-android-plugins/*
+!capacitor-cordova-android-plugins/build.gradle
+!capacitor-cordova-android-plugins/cordova.variables.gradle
+!capacitor-cordova-android-plugins/src
+!capacitor-cordova-android-plugins/src/main
+!capacitor-cordova-android-plugins/src/main/AndroidManifest.xml
 
 # Copied web assets
 app/src/main/assets/public

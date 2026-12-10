@@ -190,14 +190,17 @@
 
     var days = null;
     var until = null;
-    var dateMatch = text.match(/(?:到|至)?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
+    // 支持「到12月20日」和「2027 年 12 月 1 日」；写全年份时精确到当天 23:59
+    var dateMatch = text.match(/(?:(\d{4})\s*年\s*)?(?:到|至)?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
     if (dateMatch) {
       var now = new Date();
-      var month = parseInt(dateMatch[1], 10);
-      var day = parseInt(dateMatch[2], 10);
-      var target = new Date(now.getFullYear(), month - 1, day);
-      if (target < now) target.setFullYear(target.getFullYear() + 1);
+      var year = dateMatch[1] ? parseInt(dateMatch[1], 10) : now.getFullYear();
+      var month = parseInt(dateMatch[2], 10);
+      var day = parseInt(dateMatch[3], 10);
+      var target = new Date(year, month - 1, day, 23, 59, 59, 999);
+      if (!dateMatch[1] && target < now) target.setFullYear(target.getFullYear() + 1);
       days = Math.ceil((target - now) / 86400000);
+      if (dateMatch[1]) until = target.getTime();
       text = text.replace(dateMatch[0], '');
     }
 
@@ -223,6 +226,23 @@
           days = (until - Date.now()) / 86400000;
           text = text.replace(tm[0], '');
         }
+      }
+    }
+
+    // 没有钟点的说法：后天中午 / 明早 / 今晚 / 明天下午……
+    if (days === null) {
+      var apM = text.match(/(今|明|后)(?:天)?\s*(早上|早晨|上午|中午|下午|傍晚|晚上|夜里|夜间|早|晚)/);
+      if (apM) {
+        var ap = apM[2];
+        var hour = /早/.test(ap) ? 8 : (ap === '中午' ? 12 : (/下午|傍晚/.test(ap) ? 14 : 20));
+        var off = apM[1] === '明' ? 1 : (apM[1] === '后' ? 2 : 0);
+        var base = new Date();
+        base.setDate(base.getDate() + off);
+        base.setHours(hour, 0, 0, 0);
+        if (off === 0 && base.getTime() <= Date.now()) base.setDate(base.getDate() + 1);
+        until = base.getTime();
+        days = (until - Date.now()) / 86400000;
+        text = text.replace(apM[0], '');
       }
     }
 
@@ -339,6 +359,9 @@
     if (d.toDateString() === n.toDateString()) return '今天 ' + hh;
     var t = new Date(n.getTime() + 86400000);
     if (d.toDateString() === t.toDateString()) return '明天 ' + hh;
+    if (d.getFullYear() !== n.getFullYear()) {
+      return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hh;
+    }
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hh;
   }
 
@@ -817,14 +840,28 @@
     };
   }
 
-  function genCode() {
+  async function genCode() {
     var nameInput = $('deviceName');
     if (nameInput) {
       var nm = (nameInput.value || '').trim();
       if (nm) { db.device.name = nm; persist(); }
     }
-    $('syncOut').value = b64encode(JSON.stringify(buildPayload()));
-    toast('同步码已生成，发给家人吧');
+    var out = $('syncOut');
+    out.classList.remove('short');
+    if (!window.FGCloud || typeof window.FGCloud.createShare !== 'function') {
+      toast('同步模块没加载，暂时生成不了 8 位码'); return;
+    }
+    if (!navigator.onLine) { out.value = ''; toast('生成 8 位码需要联网'); return; }
+    out.value = '正在生成…';
+    try {
+      var code = await window.FGCloud.createShare(buildPayload());
+      out.value = code;
+      out.classList.add('short');
+      toast('8 位同步码已生成，发给家人吧');
+    } catch (e) {
+      out.value = '';
+      toast('生成失败：' + ((e && e.message) || '网络问题'));
+    }
   }
 
   function copyCode() {
@@ -907,14 +944,25 @@
     return changes;
   }
 
-  function mergeCode() {
+  async function mergeCode() {
     var raw = ($('syncIn').value || '').replace(/\s/g, '');
     if (!raw) { toast('先粘贴家人的同步码'); return; }
     var data = null;
-    try { data = JSON.parse(b64decode(raw)); }
-    catch (e) {
-      try { data = JSON.parse(raw); }
-      catch (e2) { toast('这串码不对，检查有没有复制完整'); return; }
+    if (/^[A-Za-z0-9]{8}$/.test(raw)) {
+      // 新版：8 位码只是钥匙，清单存在云端；旧版长码继续按本地解析
+      if (!navigator.onLine) { toast('8 位码需要联网才能合并'); return; }
+      if (!window.FGCloud || typeof window.FGCloud.getShare !== 'function') {
+        toast('同步模块没加载，暂时合并不了 8 位码'); return;
+      }
+      toast('正在取回清单……');
+      try { data = await window.FGCloud.getShare(raw); }
+      catch (e) { toast('合并失败：' + ((e && e.message) || '网络问题')); return; }
+    } else {
+      try { data = JSON.parse(b64decode(raw)); }
+      catch (e) {
+        try { data = JSON.parse(raw); }
+        catch (e2) { toast('这串码不对，检查有没有复制完整'); return; }
+      }
     }
     if (!data || !data.f || !data.i) { toast('这串码不对'); return; }
 
@@ -1229,9 +1277,17 @@
   /* ---------- 事件 ---------- */
   $('voiceBtn').addEventListener('click', startVoice);
   var hintBtn = $('hintBtn');
-  if (hintBtn) hintBtn.addEventListener('click', function () {
-    var hb = $('hintBox');
-    if (hb) hb.hidden = !hb.hidden;
+  if (hintBtn) hintBtn.addEventListener('click', function () { openSheet('hintPanel'); });
+  var hintClose = $('hintClose');
+  if (hintClose) hintClose.addEventListener('click', function () { closeSheet('hintPanel'); });
+  var hintMask = document.querySelector('#hintPanel .sheet-mask');
+  if (hintMask) hintMask.addEventListener('click', function () { closeSheet('hintPanel'); });
+  Array.prototype.forEach.call(document.querySelectorAll('#hintPanel .hint-row'), function (row) {
+    row.addEventListener('click', function () {
+      $('manualInput').value = row.getAttribute('data-example') || '';
+      closeSheet('hintPanel');
+      $('manualInput').focus();
+    });
   });
   $('manualBtn').addEventListener('click', function () {
     var v = $('manualInput').value.trim();
@@ -1254,6 +1310,14 @@
   if (menuVoice) menuVoice.addEventListener('click', function () {
     closeSheet('settingsPanel');
     openAsrPanel();
+  });
+  var menuNotify = $('menuNotify');
+  if (menuNotify) menuNotify.addEventListener('click', function () {
+    closeSheet('settingsPanel');
+    var p = nativePlugin('ExpiryNotify');
+    if (!p || typeof p.test !== 'function') { toast('提醒组件还没就绪，重启 APP 再试'); return; }
+    p.test().then(function () { toast('测试通知已发出'); })
+      .catch(function () { toast('通知没发出去，检查系统通知权限'); });
   });
   var menuShare = $('menuShare');
   if (menuShare) menuShare.addEventListener('click', function () {
@@ -1397,7 +1461,8 @@
     renderFridgeEdit: renderFridgeEdit,
     toast: toast,
     buildPayload: buildPayload,
-    applyPayload: applyPayload
+    applyPayload: applyPayload,
+    parseInput: parseInput   // 方便自测四种录入说法
   };
 
   render();

@@ -33,12 +33,38 @@
     return (fg.db.cloud.code || '').toUpperCase();
   }
 
-  function newCode() {
+  function randomCode() {
     var out = '';
     for (var i = 0; i < 8; i++) {
       out += ALPHABET.charAt(Math.floor(Math.random() * ALPHABET.length));
     }
     return out;
+  }
+  function newCode() { return randomCode(); }
+
+  /* 8 位临时分享码：把整份清单存到一个随机码下面，对方凭码取整份。
+     8 位装不下整份清单，只能让码当"钥匙"；为了不和家庭组码撞车，先探测再写。 */
+  async function createShare(payload) {
+    if (!client()) throw new Error('同步模块没准备好');
+    if (!navigator.onLine) throw new Error('生成 8 位码需要联网');
+    for (var attempt = 0; attempt < 5; attempt++) {
+      var code = randomCode();
+      var taken = null;
+      try { taken = await pull(code); } catch (e) { taken = null; }
+      if (taken && taken.v === 2 && taken.f && taken.i) continue;
+      var data = null;
+      try { data = JSON.parse(JSON.stringify(payload)); } catch (e) { data = payload; }
+      data.s = 1; // 标记这是临时分享码，不是家庭组
+      await push(code, data);
+      return code;
+    }
+    throw new Error('暂时生成不了，再试一次');
+  }
+
+  async function getShare(code) {
+    var data = await pull(code.toUpperCase());
+    if (!data || !data.f || !data.i) throw new Error('码不对，或这份分享已经失效');
+    return data;
   }
 
   async function pull(code) {
@@ -152,6 +178,8 @@
   window.FGCloud = {
     syncNow: syncNow,
     schedulePush: schedulePush,
+    createShare: createShare,
+    getShare: getShare,
     join: join,
     create: create,
     leave: leave,
