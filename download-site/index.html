@@ -5,48 +5,141 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>冰箱鲜管家 · 下载安装</title>
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<script>
+/* 这个下载页由平台托管，访问要带 ?sharecode=。
+   微信内置浏览器不保存授权 Cookie，页面里的图片和 APK 会全部 403，
+   所以把 sharecode 直接拼到每个资源和链接上，不依赖 Cookie。 */
+(function () {
+  var m = location.search.match(/[?&]sharecode=([^&]+)/);
+  window.__sc = m ? m[1] : '';
+  window.__withSc = function (u) {
+    if (!window.__sc) return u;
+    return u + (u.indexOf('?') < 0 ? '?' : '&') + 'sharecode=' + window.__sc;
+  };
+})();
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
   background:linear-gradient(160deg,#2E7D5B,#1F5E44);min-height:100vh;
-  display:flex;align-items:center;justify-content:center;padding:24px;color:#1F2D28}
-.card{background:#fff;border-radius:24px;padding:36px 28px;max-width:420px;width:100%;
-  box-shadow:0 20px 60px rgba(0,0,0,.2);text-align:center}
-.icon{width:88px;height:88px;display:block;margin:0 auto}
-h1{font-size:26px;margin:14px 0 6px}
-.slogan{font-size:13px;color:#7A8B84;margin-bottom:24px}
-.features{text-align:left;background:#F5F7F6;border-radius:14px;padding:16px 18px;margin-bottom:24px}
-.features li{list-style:none;font-size:14px;padding:7px 0;color:#374A43}
-.features li span{margin-right:8px}
-.btn{display:block;background:#2E7D5B;color:#fff;text-decoration:none;border-radius:14px;
-  padding:16px;font-size:17px;font-weight:600;margin-bottom:12px}
-.btn:active{transform:scale(.98)}
-.hint{font-size:12px;color:#9AA6A1;line-height:1.7;margin-top:16px}
-.version{font-size:11px;color:#B0BAB5;margin-top:14px}
+  padding:22px 18px 34px;color:#1F2D28}
+.card{background:#fff;border-radius:24px;padding:26px 22px 20px;max-width:420px;
+  margin:0 auto;box-shadow:0 20px 60px rgba(0,0,0,.2);text-align:center}
+.icon{width:70px;height:70px;display:block;margin:0 auto}
+h1{font-size:25px;margin:10px 0 8px;letter-spacing:.02em}
+.slogan{font-size:14px;color:#5D6E67;line-height:1.7;margin-bottom:18px}
+
+.wx{display:none;text-align:left;background:#FFF4E3;border:1px solid #F5D9A8;
+  border-radius:13px;padding:12px 14px;margin-bottom:12px;font-size:13px;
+  line-height:1.7;color:#8A5A16}
+.wx b{display:block;font-size:14px;margin-bottom:2px;color:#7A4E0E}
+body.inwx .wx{display:block}
+
+.btn{display:block;width:100%;border:none;background:#2E7D5B;color:#fff;text-decoration:none;
+  border-radius:14px;padding:16px;font-size:18px;font-weight:700;letter-spacing:.03em;
+  cursor:pointer;font-family:inherit}
+.btn:active{transform:scale(.985)}
+body.inwx .btn{background:#D98324}
+.meta{font-size:12.5px;color:#93A19B;margin-top:9px;line-height:1.6}
+
+hr{border:none;border-top:1px solid #EDF1EF;margin:20px 0 16px}
+
+.feat{text-align:left}
+.feat li{list-style:none;display:flex;gap:9px;font-size:13.5px;line-height:1.7;
+  color:#374A43;padding:7px 0}
+.feat li i{font-style:normal;flex:0 0 19px;font-size:15px;line-height:1.6}
+.feat li b{color:#1F2D28;font-weight:700}
+
+.inst{text-align:left;margin-top:18px;background:#F6F8F7;border-radius:13px;padding:13px 15px}
+.inst h2{font-size:12px;color:#7A8B84;font-weight:600;letter-spacing:.06em;margin-bottom:6px}
+.inst p{font-size:12.5px;color:#4E5F58;line-height:1.8;margin:3px 0}
+.inst p em{font-style:normal;color:#2E7D5B;font-weight:700;margin-right:5px}
+
+.version{font-size:11px;color:#B7C1BC;margin-top:14px}
+#toast{position:fixed;left:50%;bottom:36px;transform:translate(-50%,16px);opacity:0;
+  background:rgba(20,45,35,.93);color:#fff;font-size:13.5px;padding:11px 20px;border-radius:24px;
+  transition:.25s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
 <div class="card">
-  <img class="icon" src="logo.png" alt="冰箱鲜管家">
+  <img class="icon" data-sc="logo.png" alt="冰箱鲜管家">
   <h1>冰箱鲜管家</h1>
-  <p class="slogan">一个小问号 · AI 搭把手 · 一个真答案</p>
-  <ul class="features">
-    <li><span>🎤</span>点一下开始说，再点一下完成：酸奶 三天 / 明早8点</li>
-    <li><span>⏰</span>自动倒计时，按过期 / 今天 / 三天 / 一周 / 一周后分档；今天和三天内到期还会发手机通知</li>
-    <li><span>💡</span>标题右侧 ? 打开常见录入示例，点一下就能填；也认 apple 2day</li>
-    <li><span>📋</span>忘了写天数也不怕：内置 170+ 常见食物的默认保质期</li>
-    <li><span>🛑</span>过期的单独放「过期」一栏，「今天」只放还能吃的</li>
-    <li><span>🗣️</span>说完话名字不再带「一毫秒」「two days」这类残渣，说「已过期」就直接进过期栏</li>
-    <li><span>✏️</span>点食物卡片能改名称、换图标、改到期日期，填错了随时改</li>
-    <li><span>🧊</span>主冰箱、冷冻室分开管，只在标题右侧三点里一个入口</li>
-    <li><span>👨‍👩‍👧</span>每台冰箱一个码：家里给家人，办公室给同事；共享面板只有冰箱码</li>
-    <li><span>👆</span>左滑露出按钮，再点一下才移出，不怕误删</li>
-    <li><span>🕒</span>已移出的都带日期时间，同名的也分得清</li>
-    <li><span>🗑</span>已移出的可单条永久删除，也能一键清空</li>
+  <p class="slogan">把食材放进去说一句话，快过期它自己提醒你。<br>家里的菜、牛奶、剩饭，不再烂在冰箱最里面。</p>
+
+  <div class="wx">
+    <b>微信里不能直接装应用</b>
+    点右上角「···」→「在浏览器打开」，再点下载。
+  </div>
+
+  <a class="btn" id="dl" data-sc="冰箱鲜管家-v1.25.apk" download>下载安装（安卓）</a>
+  <p class="meta">v1.25 · 3.7 MB · 安卓 7.0 以上 · 免费、无广告</p>
+
+  <hr>
+
+  <ul class="feat">
+    <li><i>🎤</i><span><b>说一句话就记上</b>：「牛奶七天」；懒得说天数，只报个名也行</span></li>
+    <li><i>🎨</i><span><b>五种颜色分档</b>：过期、今天、三天、一周、一周后，先吃哪个一眼看清</span></li>
+    <li><i>⏰</i><span><b>每天早 8 点提醒</b>：过期的和快过期的分开告诉你</span></li>
+    <li><i>👨‍👩‍👧</i><span><b>一台冰箱一个码</b>：家人输入 8 位码，就能一起看同一台冰箱</span></li>
+    <li><i>✏️</i><span><b>说错了随时改</b>：点开卡片，名字、图标、日期都能改</span></li>
   </ul>
-  <a class="btn" href="冰箱鲜管家-v1.25.apk" download>下载 APK（Android）</a>
-  <p class="hint">安装时如提示"未知来源"，请在系统设置中允许本来源安装。<br>食物清单存在本机；用冰箱码加入后只同步那一台冰箱。<br>本安装包不含语音识别密钥；想用语音，请在 APP 标题右侧「三点」→「语音录入」里填一次百度语音 Key。</p>
+
+  <div class="inst">
+    <h2>安装时可能遇到</h2>
+    <p><em>1</em>微信里打不开：用手机自带浏览器打开本页。</p>
+    <p><em>2</em>提示「未知来源」：在系统设置里允许这一次安装。</p>
+    <p><em>3</em>语音录入要填一次百度语音 Key；不填也能手动打字。</p>
+  </div>
+
   <p class="version" id="ver">Version 1.25</p>
 </div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  // 1) 给所有图片和链接补上 sharecode
+  var els = document.querySelectorAll('[data-sc]');
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i], v = el.getAttribute('data-sc');
+    var u = window.__withSc(v);
+    if (el.tagName === 'IMG') { el.src = u; } else { el.setAttribute('href', u); }
+  }
+
+  // 2) 微信内：按钮改成复制链接，并显示提示条
+  var isWx = /MicroMessenger/i.test(navigator.userAgent);
+  if (!isWx) return;
+
+  document.body.classList.add('inwx');
+  var btn = document.getElementById('dl');
+  btn.textContent = '复制下载链接，到浏览器打开';
+  btn.removeAttribute('href');
+  btn.removeAttribute('download');
+  btn.addEventListener('click', function () {
+    var url = location.href;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { toast('链接已复制，去浏览器粘贴打开'); },
+        function () { fallback(url); });
+    } else { fallback(url); }
+  });
+
+  function fallback(text) {
+    var t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); toast('链接已复制，去浏览器粘贴打开'); }
+    catch (e) { toast('请长按地址栏手动复制链接'); }
+    document.body.removeChild(t);
+  }
+
+  var timer;
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('on');
+    clearTimeout(timer); timer = setTimeout(function () { el.classList.remove('on'); }, 2800);
+  }
+})();
+</script>
 </body>
 </html>
