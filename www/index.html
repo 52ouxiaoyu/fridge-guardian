@@ -59,11 +59,16 @@
   </section>
 
   <section class="summary">
+    <div class="summary-item expired"><span class="dot"></span><b id="cntExpired">0</b><span>已过期</span></div>
     <div class="summary-item danger"><span class="dot"></span><b id="cntDanger">0</b><span>今天必须吃</span></div>
     <div class="summary-item warn"><span class="dot"></span><b id="cntWarn">0</b><span>3 天内</span></div>
     <div class="summary-item safe"><span class="dot"></span><b id="cntSafe">0</b><span>一周内</span></div>
   </section>
 
+  <section id="groupExpired" class="group">
+    <h2 class="group-title expired"><span class="bar"></span>已过期 </h2>
+    <div class="card-list" data-level="expired"></div>
+  </section>
   <section id="groupDanger" class="group">
     <h2 class="group-title danger"><span class="bar"></span>今天必须吃 </h2>
     <div class="card-list" data-level="danger"></div>
@@ -119,7 +124,7 @@
         <span class="menu-label">过期提醒测试</span><i class="menu-hint">点一下发通知</i>
       </button>
     </div>
-    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.20</span></p>
+    <p class="menu-foot">冰箱鲜管家 <span id="versionBadge" class="version-badge">v1.21</span></p>
   </div>
 </div>
 

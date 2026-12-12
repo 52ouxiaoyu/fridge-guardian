@@ -661,7 +661,12 @@
   }
   function levelOf(item) {
     var ms = item.expireAt - Date.now();
-    if (ms <= 0) return { key: 'danger', label: '已过期' };
+    if (ms <= 0) {
+      // 过期单独一档：已经不能吃了，不该混在「今天必须吃」里
+      var overHours = Math.floor(-ms / 3600000);
+      var overText = overHours < 24 ? '已过期' : '已过期 ' + Math.floor(overHours / 24) + ' 天';
+      return { key: 'expired', label: overText };
+    }
     var hours = ms / 3600000;
     // 不足一天显示小时，避免「半天」被四舍五入成 1 天
     if (hours <= 12) return { key: 'danger', label: Math.max(1, Math.round(hours)) + ' 小时' };
@@ -848,7 +853,7 @@
     renderFridgeBar();
     var scope = items.filter(function (i) { return i.fridgeId === db.active; });
     var active = scope.filter(function (i) { return !i.archived; });
-    var groups = { danger: [], warn: [], safe: [], later: [] };
+    var groups = { expired: [], danger: [], warn: [], safe: [], later: [] };
     active.forEach(function (item) {
       var lv = levelOf(item);
       groups[lv.key].push({ item: item, lv: lv });
@@ -862,6 +867,7 @@
       section.style.display = groups[key].length ? '' : 'none';
     });
 
+    $('cntExpired').textContent = groups.expired.length;
     $('cntDanger').textContent = groups.danger.length;
     $('cntWarn').textContent = groups.warn.length;
     $('cntSafe').textContent = groups.safe.length;

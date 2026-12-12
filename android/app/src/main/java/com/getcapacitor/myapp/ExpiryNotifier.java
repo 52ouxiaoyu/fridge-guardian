@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 保质期提醒：每天 08:00 从原生备份里读清单，把今天/3 天内到期的食物发成系统通知。
+ * 保质期提醒：每天 08:00 从原生备份里读清单，把已过期、今天/3 天内到期的食物分开通知。
  * 用 AlarmManager 而不是网页定时器，APP 没在前台也会响；重启后由 ExpiryReceiver 重新挂闹钟。
  */
 public final class ExpiryNotifier {
@@ -76,27 +76,45 @@ public final class ExpiryNotifier {
             long now = System.currentTimeMillis();
             long limit = now + 3 * DAY_MS;
             List<String> lines = new ArrayList<String>();
-            int total = 0;
+            int expiredCount = 0;
+            int soonCount = 0;
             SimpleDateFormat sameDay = new SimpleDateFormat("yyyyMMdd", Locale.getDefault());
 
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject item = arr.optJSONObject(i);
-                if (item == null || item.optBoolean("archived", false)) continue;
-                long expire = item.optLong("expireAt", 0);
-                if (expire <= 0 || expire > limit) continue;
-                total++;
-                String name = item.optString("name", "食物");
-                String when;
-                if (expire <= now) when = "已过期";
-                else if (sameDay.format(now).equals(sameDay.format(expire))) when = "今天到期";
-                else when = "还剩 " + Math.max(1, (int) Math.ceil((expire - now) / (double) DAY_MS)) + " 天";
-                if (lines.size() < 6) lines.add(name + " " + when);
+            // 先列已过期的（不能吃了，要处理掉），再列还能吃的
+            for (int pass = 0; pass < 2; pass++) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject item = arr.optJSONObject(i);
+                    if (item == null || item.optBoolean("archived", false)) continue;
+                    long expire = item.optLong("expireAt", 0);
+                    if (expire <= 0 || expire > limit) continue;
+                    boolean expired = expire <= now;
+                    if ((pass == 0) != expired) continue;
+                    if (expired) expiredCount++;
+                    else soonCount++;
+                    String name = item.optString("name", "食物");
+                    String when;
+                    if (expired) {
+                        long overDays = (now - expire) / DAY_MS;
+                        when = overDays < 1 ? "已过期" : "已过期 " + overDays + " 天";
+                    } else if (sameDay.format(now).equals(sameDay.format(expire))) when = "今天到期";
+                    else when = "还剩 " + Math.max(1, (int) Math.ceil((expire - now) / (double) DAY_MS)) + " 天";
+                    if (lines.size() < 6) lines.add(name + " " + when);
+                }
             }
+            int total = expiredCount + soonCount;
             if (total == 0) return;
 
             String text = TextUtils.join("\n", lines);
             if (total > lines.size()) text += "\n……另有 " + (total - lines.size()) + " 样";
-            post(context, "冰箱鲜管家：" + total + " 样要尽快吃", text);
+            String title;
+            if (expiredCount > 0 && soonCount > 0) {
+                title = "冰箱鲜管家：" + expiredCount + " 样已过期，" + soonCount + " 样要尽快吃";
+            } else if (expiredCount > 0) {
+                title = "冰箱鲜管家：" + expiredCount + " 样已过期";
+            } else {
+                title = "冰箱鲜管家：" + soonCount + " 样要尽快吃";
+            }
+            post(context, title, text);
             sp.edit().putString(KEY_LAST_DAY, today).apply();
         } catch (Throwable ignored) {
             // 解析失败只是不提醒，不影响数据
