@@ -103,6 +103,7 @@
     var out = n
       .replace(/\s*[\d]*\.[\d]*\s*$/, '')
       .replace(/\s*(?:[零一二两三四五六七八九十百]|\d+(?:\.\d+)?)?\s*(?:个\s*)?(?:毫秒|秒钟|秒|分钟|小时|钟头|星期|个月|周|天|日|月|年)\s*$/, '')
+      .replace(/\s*\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|an?)\s*(?:days?|d|hours?|hrs?|weeks?|wks?|months?|years?)\b\s*$/i, '')
       .replace(/\s*(?:已经|已)?\s*(?:过期|过保|坏了|馊了|变质)(?:了)?\s*$/, '')
       .replace(/[\s零0]+$/, '')
       .replace(/\s+/g, ' ')
@@ -563,12 +564,26 @@
       if (halfM) { days = 0.5; text = text.replace(halfM[0], ''); }
     }
 
-    // 英文天数：apple 2day / milk 2 days / yogurt 3d
+    // 英文说法：banana two days / milk 2 days / yogurt 3d / apple a week / egg 1 hour
     if (days === null) {
-      var enM = text.match(/(\d+(?:\.\d+)?)\s*(days?|d)\b/i);
+      var EN_NUM = {
+        one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+        eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30
+      };
+      var enM = text.match(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|an?)\s*(days?|d|hours?|hrs?|weeks?|wks?|months?|years?)\b/i);
       if (enM) {
-        var enNum = parseFloat(enM[1]);
-        if (!isNaN(enNum)) { days = enNum; text = text.replace(enM[0], ''); }
+        var ev = enM[1].toLowerCase();
+        var enNum = /^\d/.test(ev) ? parseFloat(ev) : ((ev === 'a' || ev === 'an') ? 1 : EN_NUM[ev]);
+        if (!isNaN(enNum)) {
+          var eu = enM[2].toLowerCase();
+          if (eu === 'd' || eu.indexOf('day') === 0) days = enNum;
+          else if (eu.indexOf('hour') === 0 || eu.indexOf('hr') === 0) days = enNum / 24;
+          else if (eu.indexOf('week') === 0 || eu.indexOf('wk') === 0) days = enNum * 7;
+          else if (eu.indexOf('month') === 0) days = enNum * 30;
+          else if (eu.indexOf('year') === 0) days = enNum * 365;
+          if (days > 0 && days < 1 / 1440) days = 0;
+          text = text.replace(enM[0], ' ');
+        }
       }
     }
 
