@@ -37,9 +37,10 @@ body.inwx .wx{display:block}
 
 .btn{display:block;width:100%;border:none;background:#2E7D5B;color:#fff;text-decoration:none;
   border-radius:14px;padding:16px;font-size:18px;font-weight:700;letter-spacing:.03em;
-  cursor:pointer;font-family:inherit}
+  cursor:pointer;font-family:inherit;line-height:1.35}
 .btn:active{transform:scale(.985)}
 body.inwx .btn{background:#D98324}
+.btn.off{background:#C6D1CC;color:#fff;font-size:15px;padding:17px}
 .meta{font-size:12.5px;color:#93A19B;margin-top:9px;line-height:1.6}
 
 hr{border:none;border-top:1px solid #EDF1EF;margin:20px 0 16px}
@@ -56,9 +57,27 @@ hr{border:none;border-top:1px solid #EDF1EF;margin:20px 0 16px}
 .inst p em{font-style:normal;color:#2E7D5B;font-weight:700;margin-right:5px}
 
 .version{font-size:11px;color:#B7C1BC;margin-top:14px}
+
+/* 微信引导层：箭头指右上角 */
+.mask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(10,24,18,.9);
+  z-index:99;padding:16px;opacity:0;visibility:hidden;transition:opacity .22s ease}
+.mask.on{opacity:1;visibility:visible}
+.tip{position:absolute;top:6px;right:12px;width:104px;height:104px;
+  animation:nudge 1.7s ease-in-out infinite}
+@keyframes nudge{0%,100%{transform:translate(0,0)}50%{transform:translate(7px,-7px)}}
+.mcard{background:#fff;border-radius:20px;padding:22px 20px;max-width:350px;
+  margin:130px auto 0;text-align:left;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.mcard h3{font-size:18px;margin-bottom:10px}
+.mcard p{font-size:14px;line-height:1.85;color:#4E5F58}
+.mcard p b{color:#D98324;font-size:16px}
+.mok{display:block;width:100%;margin-top:16px;border:none;background:#2E7D5B;color:#fff;
+  border-radius:12px;padding:14px;font-size:16px;font-weight:700;font-family:inherit}
+.mcopy{font-size:12px;color:#93A19B;text-align:center;margin-top:12px}
+.mcopy a{color:#7A8B84;text-decoration:underline}
+
 #toast{position:fixed;left:50%;bottom:36px;transform:translate(-50%,16px);opacity:0;
   background:rgba(20,45,35,.93);color:#fff;font-size:13.5px;padding:11px 20px;border-radius:24px;
-  transition:.25s;pointer-events:none;white-space:nowrap}
+  transition:.25s;pointer-events:none;white-space:nowrap;z-index:120}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
@@ -70,11 +89,11 @@ hr{border:none;border-top:1px solid #EDF1EF;margin:20px 0 16px}
 
   <div class="wx">
     <b>微信里不能直接装应用</b>
-    点右上角「···」→「在浏览器打开」，再点下载。
+    点下面按钮，跟着提示走一步就行。
   </div>
 
   <a class="btn" id="dl" data-sc="冰箱鲜管家-v1.25.apk" download>下载安装（安卓）</a>
-  <p class="meta">v1.25 · 3.7 MB · 安卓 7.0 以上 · 免费、无广告</p>
+  <p class="meta" id="meta">v1.25 · 3.7 MB · 安卓 7.0 以上 · 免费、无广告</p>
 
   <hr>
 
@@ -88,13 +107,28 @@ hr{border:none;border-top:1px solid #EDF1EF;margin:20px 0 16px}
 
   <div class="inst">
     <h2>安装时可能遇到</h2>
-    <p><em>1</em>微信里打不开：用手机自带浏览器打开本页。</p>
-    <p><em>2</em>提示「未知来源」：在系统设置里允许这一次安装。</p>
-    <p><em>3</em>语音录入要填一次百度语音 Key；不填也能手动打字。</p>
+    <p><em>1</em>提示「未知来源」：在系统设置里允许这一次安装。</p>
+    <p><em>2</em>语音录入要填一次百度语音 Key；不填也能手动打字。</p>
   </div>
 
   <p class="version" id="ver">Version 1.25</p>
 </div>
+
+<!-- 微信里点下载：教他点右上角 -->
+<div class="mask" id="mask">
+  <svg class="tip" viewBox="0 0 100 100" aria-hidden="true">
+    <path d="M18 82 C 38 62, 56 42, 72 26" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M54 20 L 78 18 L 76 42" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="mcard">
+    <h3>还差一步就能装</h3>
+    <p>点屏幕<b>右上角「···」</b>，选<b>「在浏览器打开」</b>。<br>
+       页面会在手机浏览器里重新打开，那儿直接点下载就能装。</p>
+    <button class="mok" id="mok">知道了</button>
+    <p class="mcopy"><a id="mcopy">复制完整链接</a>（浏览器提示无权访问时用）</p>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -107,16 +141,49 @@ hr{border:none;border-top:1px solid #EDF1EF;margin:20px 0 16px}
     if (el.tagName === 'IMG') { el.src = u; } else { el.setAttribute('href', u); }
   }
 
-  // 2) 微信内：按钮改成复制链接，并显示提示条
-  var isWx = /MicroMessenger/i.test(navigator.userAgent);
+  var ua = navigator.userAgent;
+  var isWx = /MicroMessenger/i.test(ua);
+  var isIOS = /iPhone|iPad|iPod/i.test(ua);
+  var btn = document.getElementById('dl');
+
+  var timer;
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('on');
+    clearTimeout(timer); timer = setTimeout(function () { el.classList.remove('on'); }, 2800);
+  }
+
+  // 2) iPhone 装不了 apk：直接说清楚，别让人白点
+  if (isIOS) {
+    btn.textContent = 'iPhone 装不了这个包';
+    btn.className = 'btn off';
+    btn.removeAttribute('href');
+    btn.removeAttribute('download');
+    document.getElementById('meta').textContent = 'v1.25 · 仅支持安卓手机 · 可以发给家里用安卓的';
+    return;
+  }
+
+  // 3) 微信内：微信不让下 apk，教一步「在浏览器打开」
   if (!isWx) return;
 
   document.body.classList.add('inwx');
-  var btn = document.getElementById('dl');
-  btn.textContent = '复制下载链接，到浏览器打开';
-  btn.removeAttribute('href');
-  btn.removeAttribute('download');
-  btn.addEventListener('click', function () {
+  var mask = document.getElementById('mask');
+
+  btn.addEventListener('click', function (e) {
+    e.preventDefault();
+    mask.classList.add('on');
+  });
+  // 进来就自动弹一次：微信里本来就是来下载的，不说清楚他只会一直点没反应
+  setTimeout(function () { mask.classList.add('on'); }, 500);
+  document.getElementById('mok').addEventListener('click', function () {
+    mask.classList.remove('on');
+  });
+  mask.addEventListener('click', function (e) {
+    if (e.target === mask) mask.classList.remove('on');
+  });
+
+  document.getElementById('mcopy').addEventListener('click', function (e) {
+    e.preventDefault();
     var url = location.href;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(function () { toast('链接已复制，去浏览器粘贴打开'); },
@@ -129,15 +196,8 @@ hr{border:none;border-top:1px solid #EDF1EF;margin:20px 0 16px}
     t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
     document.body.appendChild(t); t.select();
     try { document.execCommand('copy'); toast('链接已复制，去浏览器粘贴打开'); }
-    catch (e) { toast('请长按地址栏手动复制链接'); }
+    catch (err) { toast('请长按地址栏手动复制链接'); }
     document.body.removeChild(t);
-  }
-
-  var timer;
-  function toast(msg) {
-    var el = document.getElementById('toast');
-    el.textContent = msg; el.classList.add('on');
-    clearTimeout(timer); timer = setTimeout(function () { el.classList.remove('on'); }, 2800);
   }
 })();
 </script>
