@@ -769,6 +769,7 @@
     ['哈密瓜','🍈'], ['甜瓜','🍈'], ['香瓜','🍈'], ['火龙果','🍈'], ['榴莲','🍈'],
     ['木瓜','🍈'], ['椰子','🥥'], ['牛油果','🥑'], ['葡萄','🍇'], ['提子','🍇'],
     ['龙眼','🍇'], ['香蕉','🍌'], ['苹果','🍎'], ['青苹果','🍏'], ['水果','🍇'],
+    ['柚子','🍊'], ['西柚','🍊'], ['葡萄柚','🍊'], ['香柚','🍊'],
     // 蔬菜
     ['西红柿','🍅'], ['小番茄','🍅'], ['番茄','🍅'], ['黄瓜','🥒'], ['青瓜','🥒'],
     ['丝瓜','🥒'], ['苦瓜','🥒'], ['冬瓜','🥒'], ['土豆','🥔'], ['马铃薯','🥔'],
@@ -779,7 +780,8 @@
     ['花菜','🥦'], ['白菜','🥬'], ['青菜','🥬'], ['油菜','🥬'], ['菠菜','🥬'],
     ['生菜','🥬'], ['韭菜','🥬'], ['芹菜','🥬'], ['包菜','🥬'], ['卷心菜','🥬'],
     ['甘蓝','🥬'], ['芦笋','🥬'], ['豆芽','🌱'], ['南瓜','🎃'], ['豆腐','🧈'],
-    ['豆干','🧈'], ['腐竹','🧈'],
+    ['豆干','🧈'], ['腐竹','🧈'], ['西葫芦','🥒'], ['海带','🥬'], ['紫菜','🥬'],
+    ['裙带菜','🥬'], ['银耳','🍄'], ['秋葵','🥬'], ['莲藕','🥬'],
     // 肉蛋水产
     ['五花肉','🥩'], ['猪肉','🥩'], ['牛肉','🥩'], ['肉','🥩'], ['羊肉','🍖'],
     ['排骨','🍖'], ['鸡腿','🍗'], ['鸡翅','🍗'], ['鸡肉','🍗'], ['鸡','🍗'],
@@ -787,6 +789,8 @@
     ['香肠','🌭'], ['火腿','🌭'], ['培根','🥓'], ['腊肉','🥓'], ['三文鱼','🐟'],
     ['带鱼','🐟'], ['鱼','🐟'], ['龙虾','🦞'], ['虾','🦐'], ['螃蟹','🦀'],
     ['蟹','🦀'], ['生蚝','🦪'], ['贝','🦪'], ['鱿鱼','🦑'], ['章鱼','🐙'],
+    ['花甲','🦪'], ['扇贝','🦪'], ['花蛤','🦪'], ['蛤蜊','🦪'], ['皮蛋','🥚'],
+    ['咸蛋','🥚'], ['鸭脖','🍗'], ['鸡爪','🍗'], ['猪蹄','🍖'], ['牛腩','🥩'],
     // 主食
     ['剩菜','🍱'], ['盒饭','🍱'], ['便当','🍱'], ['剩饭','🍚'], ['米饭','🍚'],
     ['饭','🍚'], ['方便面','🍜'], ['挂面','🍜'], ['拉面','🍜'], ['面条','🍜'],
@@ -795,6 +799,8 @@
     ['饼干','🍪'], ['月饼','🥮'], ['粥','🥣'], ['麻辣烫','🍲'], ['火锅','🍲'],
     ['汤','🍲'], ['披萨','🍕'], ['汉堡','🍔'], ['三明治','🥪'], ['薯条','🍟'],
     ['炸鸡','🍗'], ['寿司','🍣'], ['汤圆','🍡'], ['年糕','🍡'],
+    ['粽子','🍙'], ['面粉','🌾'], ['燕麦','🥣'], ['麦片','🥣'], ['小米','🍚'],
+    ['糯米','🍚'], ['大米','🍚'], ['馕','🍞'], ['油条','🥖'], ['烧麦','🥟'],
     // 奶饮调料
     ['牛奶','🥛'], ['酸奶','🥛'], ['豆浆','🥛'], ['奶','🥛'], ['奶酪','🧀'],
     ['芝士','🧀'], ['黄油','🧈'], ['冰淇淋','🍦'], ['雪糕','🍦'], ['果汁','🧃'],
@@ -802,7 +808,8 @@
     ['咖啡','☕'], ['绿茶','🍵'], ['红茶','🍵'], ['茶','🍵'], ['啤酒','🍺'],
     ['红酒','🍷'], ['白酒','🥃'], ['酒','🥃'], ['矿泉水','💧'], ['水','💧'],
     ['蜂蜜','🍯'], ['果酱','🍯'], ['巧克力','🍫'], ['糖果','🍬'], ['糖','🍬'],
-    ['布丁','🍮'], ['果冻','🍮'],
+    ['布丁','🍮'], ['果冻','🍮'], ['养乐多','🥛'], ['乳酸菌','🥛'], ['豆奶','🥛'],
+    ['椰汁','🥤'], ['酸梅汤','🥤'], ['气泡水','💧'], ['苏打水','💧'],
     // 其他
     ['维生素','💊'], ['胶囊','💊'], ['药','💊'], ['花生','🥜'], ['核桃','🌰'],
     ['板栗','🌰'], ['坚果','🌰'], ['瓜子','🌰']
@@ -862,11 +869,53 @@
     '🥣': '🍲'
   };
 
+  /* 通用食物图标：词表里实在认不出来的食物（火龙果的邻居、亲戚送的腌菜……）
+   * 一律用它顶替，绝不再用「便当盒」这类会误导的图标。 */
+  var EMOJI_GENERIC = '🥘';
+
+  /* 认不出具体食材时，退一步看名称里有没有类别字，给一个同类通用图标，
+   * 至少让图标「有个归属」。按顺序匹配，先命中先用。 */
+  var EMOJI_FUZZY = [
+    [/瓜/, '🍈'],
+    [/汁|奶|饮|汽水|苏打|气泡|咖啡|茶|酒/, '🥤'],
+    [/蛋/, '🥚'],
+    [/鱼|虾|蟹|贝|蛤|蚬|螺|鱿|墨斗|海参|海蜇/, '🐟'],
+    [/肉|排|骨|蹄|肘|肝|肚|肠|筋|腩|腱|翅|爪|脖|舌/, '🥩'],
+    [/果|莓|桃|梨|橙|柑|橘|柚|蕉|葡|提|枣|柿|杏|李|梅|荔|榴|芒|枇杷|山楂/, '🍎'],
+    [/椒/, '🌶️'],
+    [/油|酱|醋|盐|糖|香料|调料|料包/, '🧂'],
+    [/零食|小吃|薯片|虾条|果脯/, '🍪'],
+    [/菜|苗|芽|菇|菌|笋|藕|豆|葱|蒜|姜|薯|芋|茄|萝卜|芹|菠|苋|蒿|蓝|藻|耳/, '🥬'],
+    [/面|饭|米|粉|饼|包|馒|饺|粽|粥|糕|卷|馍|团|酥/, '🍚'],
+    [/坚果|仁|籽|核|干/, '🥜'],
+    [/药|胶囊|维生素|丸/, '💊']
+  ];
+
+  function emojiFuzzy(name) {
+    for (var i = 0; i < EMOJI_FUZZY.length; i++) {
+      if (EMOJI_FUZZY[i][0].test(name)) return EMOJI_FUZZY[i][1];
+    }
+    return EMOJI_GENERIC;
+  }
+
+  /* 数「有几个图标」，用于决定要不要缩小字号。
+   * 像 🍽️ 这种带变体选择符（U+FE0F）的单图标，字符长度是 3，得折算成 1。 */
+  function emojiLen(s) {
+    var arr = Array.from ? Array.from(s) : String(s).split('');
+    var n = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var c = arr[i];
+      if (c === '\uFE0F' || c === '\u200D') continue;
+      n++;
+    }
+    return n;
+  }
+
   function emojiOf(name) {
     name = String(name || '');
-    if (!name) return '🍱';
+    if (!name) return EMOJI_GENERIC;
     var hits = emojiHits(name);
-    if (!hits.length) return '🍱';
+    if (!hits.length) return emojiFuzzy(name);
 
     var first = hits[0];
     var out = [first.e];
@@ -899,7 +948,7 @@
     { name: '肉蛋水产', list: ['🥩','🍖','🍗','🥚','🍳','🥓','🌭','🐟','🦐','🦀','🦞','🦑','🐙','🦪','🐔'] },
     { name: '主食熟食', list: ['🍚','🍜','🥟','🍞','🥖','🥐','🍰','🍪','🥮','🥣','🍲','🍕','🥪','🍟','🍣','🍡','🍙','🍱'] },
     { name: '奶饮甜品', list: ['🥛','🧀','🧈','🍦','🧃','🧋','🥤','☕','🍵','🍺','🍷','🥃','💧','🍯','🍫','🍬','🍮','🍿'] },
-    { name: '其他', list: ['💊','🥜','🌰','🧊','🥫'] }
+    { name: '其他', list: ['🥘','🍽️','🥫','💊','🥜','🌰','🧊'] }
   ];
 
   /* ---------- 渲染 ---------- */
@@ -938,6 +987,12 @@
     active.forEach(function (item) {
       var lv = levelOf(item);
       groups[lv.key].push({ item: item, lv: lv });
+    });
+
+    // 每组统一按到期时间从早到晚排：过期栏里「过期最久」的在最上面，
+    // 其余各栏也是越早到期越靠前，先该吃的排在前面。
+    Object.keys(groups).forEach(function (key) {
+      groups[key].sort(function (a, b) { return (a.item.expireAt || 0) - (b.item.expireAt || 0); });
     });
 
     Object.keys(groups).forEach(function (key) {
@@ -1224,7 +1279,7 @@
     var dateStr = (meta.getMonth() + 1) + '/' + meta.getDate() + ' 放入';
     var em = iconOf(item);
     // 两个图标时缩小一点，别挤掉食物名
-    var emCls = em.length > 2 ? 'food-emoji two' : 'food-emoji';
+    var emCls = emojiLen(em) > 1 ? 'food-emoji two' : 'food-emoji';
     content.innerHTML =
       '<span class="' + emCls + '">' + em + '</span>' +
       '<span class="food-info"><span class="food-name">' + escapeHtml(item.name) + '</span>' +
@@ -1679,32 +1734,64 @@
     return null;
   }
 
-  async function httpGetJson(url) {
-    var H = nativeHttp();
-    if (H) {
-      var r = await H.get({ url: url });
-      return r.data || {};
+  /* 手机网络抖动时（最常见是「Unable to resolve host vop.baidu.com」这种域名
+   * 临时解析失败）自动再试两次，并把英文报错换成看得懂的中文提示。 */
+  function isNetErr(m) {
+    return /Unable to resolve host|UnknownHost|no address associated|Failed to fetch|NetworkError|net::ERR|timeout|timed out|ETIMEDOUT|ENETUNREACH|ECONNRESET|Connection reset/i.test(m);
+  }
+
+  function netErrText(err) {
+    var m = String((err && err.message) || err || '');
+    if (/Unable to resolve host|UnknownHost|no address associated/i.test(m)) {
+      return '网络没连上（域名解析失败），请检查手机网络，切换一下 WiFi / 移动数据再试';
     }
-    var res = await fetch(url, { method: 'GET' });
-    return res.json();
+    if (/timeout|timed out|ETIMEDOUT/i.test(m)) return '网络超时，请稍后再试';
+    return '网络连接失败，请检查网络后再试';
+  }
+
+  async function httpRetry(fn) {
+    var last = null;
+    for (var i = 0; i < 3; i++) {
+      try { return await fn(); }
+      catch (e) {
+        last = e;
+        if (!isNetErr(String((e && e.message) || e))) throw e;
+        if (i < 2) await new Promise(function (r) { setTimeout(r, 700 * (i + 1)); });
+      }
+    }
+    throw new Error(netErrText(last));
+  }
+
+  async function httpGetJson(url) {
+    return httpRetry(async function () {
+      var H = nativeHttp();
+      if (H) {
+        var r = await H.get({ url: url });
+        return r.data || {};
+      }
+      var res = await fetch(url, { method: 'GET' });
+      return res.json();
+    });
   }
 
   async function httpPostJson(url, body) {
-    var H = nativeHttp();
-    if (H) {
-      var r = await H.post({
-        url: url,
+    return httpRetry(async function () {
+      var H = nativeHttp();
+      if (H) {
+        var r = await H.post({
+          url: url,
+          headers: { 'Content-Type': 'application/json' },
+          data: body
+        });
+        return r.data || {};
+      }
+      var res = await fetch(url, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        data: body
+        body: JSON.stringify(body)
       });
-      return r.data || {};
-    }
-    var res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      return res.json();
     });
-    return res.json();
   }
 
   /* ---- 百度短语音识别 ---- */
