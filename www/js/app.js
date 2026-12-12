@@ -693,7 +693,7 @@
     save();
     render();
     var whenText = parsed.expired
-      ? (parsed.days < 0 ? '已过期 ' + Math.abs(parsed.days) + ' 天' : '已过期')
+      ? (parsed.days < 0 ? '过期 ' + Math.abs(parsed.days) + ' 天' : '过期')
       : ((parsed.defaulted ? '默认 ' : '') + fmtWhen(parsed));
     toast('已记录：' + parsed.name + ' · ' + whenText);
   }
@@ -739,9 +739,9 @@
   function levelOf(item) {
     var ms = item.expireAt - Date.now();
     if (ms <= 0) {
-      // 过期单独一档：已经不能吃了，不该混在「今天必须吃」里
+      // 过期单独一档：已经不能吃了，不该混在「今天」里
       var overHours = Math.floor(-ms / 3600000);
-      var overText = overHours < 24 ? '已过期' : '已过期 ' + Math.floor(overHours / 24) + ' 天';
+      var overText = overHours < 24 ? '过期' : '过期 ' + Math.floor(overHours / 24) + ' 天';
       return { key: 'expired', label: overText };
     }
     var hours = ms / 3600000;
