@@ -55,8 +55,8 @@
 
   function normItem(raw, fallbackFridge) {
     var addedAt = raw && raw.addedAt ? raw.addedAt : Date.now();
-    // days=0 是「今天就到期」，不能当成缺值补成 7 天
-    var days = raw && typeof raw.days === 'number' && raw.days >= 0 ? raw.days : 7;
+    // days=0 是「今天就到期」，不能当成缺值补成 7 天；负数表示录入时就已过期
+    var days = raw && typeof raw.days === 'number' && isFinite(raw.days) ? raw.days : 7;
     var expireAt = (raw && raw.expireAt) || null;
     if (!expireAt) {
       if (days === 0) {
@@ -96,6 +96,19 @@
     };
   }
 
+  /* 早期版本没认出来的时间词会留在名字里（「美味臭西瓜0.」「牛奶零」「苹果一毫秒」）。
+     这里只清名字末尾的时间残渣，名字中间一个字不动；清空就保持原样。 */
+  function cleanItemName(name) {
+    var n = String(name || '');
+    var out = n
+      .replace(/\s*[\d]*\.[\d]*\s*$/, '')
+      .replace(/\s*(?:[零一二两三四五六七八九十百]|\d+(?:\.\d+)?)?\s*(?:个\s*)?(?:毫秒|秒钟|秒|分钟|小时|钟头|星期|个月|周|天|日|月|年)\s*$/, '')
+      .replace(/\s*(?:已经|已)?\s*(?:过期|过保|坏了|馊了|变质)(?:了)?\s*$/, '')
+      .replace(/[\s零0]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return out ? out : n;
+  }
   function loadDB() {
     // 1) 已有新结构
     try {
@@ -127,6 +140,12 @@
               if (f) s.code = f.code;
             });
           }
+          var nameFixed = false;
+          d.items.forEach(function (it) {
+            var c = cleanItemName(it.name);
+            if (c !== it.name) { it.name = c; nameFixed = true; }
+          });
+          if (nameFixed) persist(d, true);
           return d;
         }
       }
@@ -464,6 +483,12 @@
 
     var days = null;
     var until = null;
+
+    // 「已过期 / 坏了 / 馊了」说的是当前状态，不是保质期：
+    // 先把这个词摘掉，后面按「已经过期」处理，不能再拿默认保质期往前推
+    var expiredFlag = false;
+    var expM = text.match(/(?:已经|已|早已|都)?\s*(?:过期|过保|坏了|坏掉|放坏了|馊了|变质)(?:了|的)?/);
+    if (expM) { expiredFlag = true; text = text.replace(expM[0], ' '); }
     // 支持「到12月20日」和「2027 年 12 月 1 日」；写全年份时精确到当天 23:59
     var dateMatch = text.match(/(?:(\d{4})\s*年\s*)?(?:到|至)?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
     if (dateMatch) {
@@ -547,20 +572,40 @@
       }
     }
 
+    // 半小时（放在「半天」旁边，奶茶这类常用）
     if (days === null) {
-      // 单位：天/日/周/星期/月/年（「零天」「0天」由这里按中文数字得 0）
-      var unitMatch = text.match(/([零一二两三四五六七八九十\d]+)\s*(?:个\s*)?(天|日|周|星期|个月|月|年)/);
+      var halfU = text.match(/半\s*个?\s*(?:小时|钟头|钟)/);
+      if (halfU) { days = 0.5 / 24; text = text.replace(halfU[0], ' '); }
+    }
+
+    if (days === null) {
+      // 单位：毫秒/秒/分钟/小时/天/周/月/年
+      // 支持小数（0.000 天）与中文数字（零天、三天），整段要一起吃干净，别留在名字里
+      var unitMatch = text.match(/(\d+(?:\.\d+)?|[零一二两三四五六七八九十百]+)\s*(?:个\s*)?(毫秒|秒钟|秒|分钟|小时|钟头|天|日|周|星期|个月|月|年)/);
       if (unitMatch) {
-        var num = cnToInt(unitMatch[1]);
+        var rawNum = unitMatch[1];
+        var num = /^\d/.test(rawNum) ? parseFloat(rawNum) : cnToInt(rawNum);
         if (!isNaN(num)) {
           var unit = unitMatch[2];
-          if (unit === '周' || unit === '星期') days = num * 7;
+          if (unit === '毫秒') days = num / 86400000;
+          else if (unit.indexOf('秒') >= 0) days = num / 86400;
+          else if (unit === '分钟') days = num / 1440;
+          else if (unit === '小时' || unit === '钟头') days = num / 24;
+          else if (unit === '周' || unit === '星期') days = num * 7;
           else if (unit.indexOf('月') >= 0) days = num * 30;
           else if (unit === '年') days = num * 365;
           else days = num;
-          text = text.replace(unitMatch[0], '');
+          // 不到 1 分钟一律算「今天」，不显示成 0.000001 天这种数
+          if (days > 0 && days < 1 / 1440) days = 0;
+          text = text.replace(unitMatch[0], ' ');
         }
       }
+    }
+
+    // 语音常把「零天」听成「零」，只剩一个零字也要认（「牛奶零」= 牛奶今天到期）
+    if (days === null) {
+      var tailZero = text.match(/(?:零|[0O])\s*$/);
+      if (tailZero) { days = 0; text = text.replace(tailZero[0], ' '); }
     }
 
     // 语音常把「零天」听成「零点」，也当今天吃掉
@@ -574,17 +619,28 @@
       if (todayM) { days = 0; text = text.replace(todayM[0], ''); }
     }
 
-    // 没说天数时，按常见冰箱食物的推荐保质期兜底
+    // 说过「已过期」就别再拿默认保质期往上补，否则「霸王茶姬已过期」会被记成 1 天
     var defaulted = false;
-    if (days === null) {
+    if (days === null && !expiredFlag) {
       var def = defaultFoodDays(text);
       if (def !== null) { days = def; defaulted = true; }
     }
-    if (days === null) { days = 7; defaulted = true; }
+    if (days === null && !expiredFlag) { days = 7; defaulted = true; }
 
-    var name = text.replace(/[，,。！!\s]+$/, '').replace(/^[，,。！!\s]+/, '').trim();
+    // 已经过期：说了「过期 N 天」就往前推 N 天，没说天数就是刚刚过期
+    if (expiredFlag) days = (!days) ? 0 : -Math.abs(days);
+
+    // 名字清洗：时间片段被摘走后留下的标点、孤立小数（「0.」「.5」）和连接词一并去掉
+    var name = text
+      .replace(/[，,。！!、；;：:]+/g, ' ')
+      .replace(/\s*[\d]*\.[\d]*\s*$/, ' ')
+      .replace(/^[\s\d.]+$/, '')
+      .replace(/^[\s的]+|[\s的]+$/g, '')
+      .replace(/\s*(?:到了|到期|到|至|还剩|剩)\s*$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!name) return null;
-    return { name: name, days: days, until: until, defaulted: defaulted };
+    return { name: name, days: days, until: until, defaulted: defaulted, expired: expiredFlag };
   }
 
   /* ---------- 添加 ---------- */
@@ -593,7 +649,10 @@
     if (!parsed) { toast('没听清楚，再说一次试试'); return; }
     var addedAt = Date.now();
     var expireAt;
-    if (parsed.until) {
+    if (parsed.expired) {
+      // 已经过期：刚过期就是现在（往前 1 分钟以保证落进「已过期」栏），说了「过期 2 天」就再往前推
+      expireAt = parsed.days < 0 ? addedAt + parsed.days * 86400000 : addedAt - 60000;
+    } else if (parsed.until) {
       // 说了具体钟点，就精确到那一刻
       expireAt = parsed.until;
     } else if (parsed.days === 0) {
@@ -618,7 +677,10 @@
     });
     save();
     render();
-    toast('已记录：' + parsed.name + ' · ' + (parsed.defaulted ? '默认 ' : '') + fmtWhen(parsed));
+    var whenText = parsed.expired
+      ? (parsed.days < 0 ? '已过期 ' + Math.abs(parsed.days) + ' 天' : '已过期')
+      : ((parsed.defaulted ? '默认 ' : '') + fmtWhen(parsed));
+    toast('已记录：' + parsed.name + ' · ' + whenText);
   }
 
   /* ---------- 分级 ---------- */
@@ -668,6 +730,10 @@
       return { key: 'expired', label: overText };
     }
     var hours = ms / 3600000;
+    // 说的是「今天 / 0 天」：就显示「今天」，别折算成「只剩 3 小时」让人以为是保质期 3 小时
+    if (item.days === 0 && hours > 0) {
+      return { key: 'danger', remain: 1, label: '今天' };
+    }
     // 不足一天显示小时，避免「半天」被四舍五入成 1 天
     if (hours <= 12) return { key: 'danger', label: Math.max(1, Math.round(hours)) + ' 小时' };
     var remain = Math.ceil(hours / 24);
